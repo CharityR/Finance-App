@@ -3,8 +3,8 @@ import { z } from "zod";
 export const CURRENCIES = ["NGN", "USD", "GBP", "EUR"] as const;
 export const CATEGORIES = ["Investments", "Savings", "Emergency fund", "Cash", "Other assets", "Debt"] as const;
 export const CURRENCY_LABELS = { NGN: "NGN · Nigerian naira", USD: "USD · US dollar", GBP: "GBP · British pound", EUR: "EUR · Euro" };
-export const INCOME_CATEGORIES = ["Salary", "Business", "Freelance", "Investment income", "Gift", "Other income"] as const;
-export const EXPENSE_CATEGORIES = ["Food", "Transport", "Housing", "Utilities", "Shopping", "Health", "Education", "Giving", "Subscriptions", "Other expense"] as const;
+export const INCOME_CATEGORIES = ["Salary", "Business", "Freelance", "Investment income", "Gift", "Interest", "Bonus", "Rent received", "Refund", "Pension", "Commission", "Side hustle", "Other income"] as const;
+export const EXPENSE_CATEGORIES = ["Food", "Groceries", "Dining out", "Transport", "Fuel", "Vehicle maintenance", "Housing", "Rent", "Utilities", "Electricity", "Airtime and data", "Water", "Shopping", "Clothing", "Health", "Medication", "Education", "Giving", "Tithe and offerings", "Subscriptions", "Insurance", "Taxes", "Bank fees", "Debt repayment", "Family support", "Personal care", "Entertainment", "Travel", "Children", "Business expenses", "Other expense"] as const;
 export type Currency = typeof CURRENCIES[number];
 export type Category = typeof CATEGORIES[number];
 export type DisplayCurrency = "NGN" | "USD";
@@ -15,7 +15,7 @@ export type ProductType=typeof PRODUCT_TYPES[number];
 export type ProductDetails={type:ProductType;principalMinor:number;annualRateBps:number|null;startDate:string|null;maturityDate:string|null;faceValueMinor:number|null;frequency:DividendFrequency|null};
 export type Holding = {id:string; name:string; category:Category; currency:Currency; amountMinor:number; instrumentId:string|null; dividendYieldBps:number|null; unitsMicros?:number|null;averageCostMinor?:number|null;marketPriceMinor?:number|null;annualDividendPerUnitMinor?:number|null;dividendFrequency?:DividendFrequency|null;dividendSource?:"sample"|"finnhub"|null;dividendAsOf?:string|null;quoteSource?:"sample"|"finnhub"|"kobo"|"manual"|null;quoteAsOf?:string|null;product?:ProductDetails|null;note:string; updatedAt:string};
 export type Transaction = {id:string; name:string; type:"income"|"expense"; category:string; currency:Currency; amountMinor:number; date:string; rateMinor:number; note:string; updatedAt:string};
-export type Settings = {displayCurrency:DisplayCurrency; usdRate:number; gbpRate:number; eurRate:number; savingsGoal:number; emergencyGoal:number; yearlyGoal:number; localInvestmentGoal:number; internationalInvestmentGoal:number; localDividendGoal:number; internationalDividendGoal:number; ratesUpdatedAt:string|null};
+export type Settings = {displayCurrency:DisplayCurrency; usdRate:number; gbpRate:number; eurRate:number; savingsGoal:number; emergencyGoal:number; yearlyGoal:number; localInvestmentGoal:number; internationalInvestmentGoal:number; localDividendGoal:number; internationalDividendGoal:number; ratesUpdatedAt:string|null;rateSource?:"frankfurter"|"manual";preferredName?:string};
 export type DashboardData = {settings:Settings; holdings:Holding[]; transactions:Transaction[]};
 export const DEFAULT_SETTINGS: Settings = {displayCurrency:"NGN", usdRate:0, gbpRate:0, eurRate:0, savingsGoal:0, emergencyGoal:0, yearlyGoal:0, localInvestmentGoal:0,internationalInvestmentGoal:0,localDividendGoal:0,internationalDividendGoal:0,ratesUpdatedAt:null};
 export const ASSET_COLORS: Record<Category,string> = {Investments:"#246c49",Savings:"#8ab266","Emergency fund":"#dda94b",Cash:"#6c90af","Other assets":"#a48acb",Debt:"#c67e58"};
@@ -43,7 +43,8 @@ export const actionSchema = z.discriminatedUnion("kind", [
   z.object({kind:z.literal("beta.reset"),confirmation:z.literal("RESET")}).strict(),
   z.object({kind:z.literal("holding.delete"),id:uuid}).strict(),
   z.object({kind:z.literal("transaction.delete"),id:uuid}).strict(),
-  z.object({kind:z.literal("goals.save"),savingsGoal:amountMinor,emergencyGoal:amountMinor,yearlyGoal:amountMinor}).strict(),
+  z.object({kind:z.literal("goals.save"),savingsGoal:amountMinor,emergencyGoal:amountMinor,yearlyGoal:amountMinor,localInvestmentGoal:amountMinor.optional(),internationalInvestmentGoal:amountMinor.max(MAX_FOREIGN_MINOR).optional(),localDividendGoal:amountMinor.optional(),internationalDividendGoal:amountMinor.max(MAX_FOREIGN_MINOR).optional()}).strict(),
+  z.object({kind:z.literal("profile.save"),preferredName:z.string().trim().min(1).max(50)}).strict(),
   z.object({kind:z.literal("investmentGoals.save"),localInvestmentGoal:amountMinor,internationalInvestmentGoal:amountMinor.max(MAX_FOREIGN_MINOR),localDividendGoal:amountMinor,internationalDividendGoal:amountMinor.max(MAX_FOREIGN_MINOR)}).strict(),
   z.object({kind:z.literal("settings.save"),displayCurrency:z.enum(["NGN","USD"]),usdRate:rate,gbpRate:rate,eurRate:rate}).strict(),
 ]).superRefine((action,ctx) => {
@@ -89,6 +90,7 @@ export function money(minor:number, currency:Currency="NGN", decimals?:boolean) 
 }
 export function amountInput(minor:number) { return minor ? (minor/100).toFixed(2).replace(/\.00$/,"") : ""; }
 export function parseAmount(input:string, allowZero=false) {
+  input=input.replaceAll(",","");
   if (allowZero && input.trim()==="") return 0;
   if (!/^\d+(\.\d{1,2})?$/.test(input.trim())) throw new Error("Enter a valid amount with up to two decimal places.");
   const [whole,fraction=""] = input.trim().split(".");
@@ -96,7 +98,7 @@ export function parseAmount(input:string, allowZero=false) {
   if (!Number.isSafeInteger(minor) || minor > MAX_MINOR || minor < (allowZero?0:1)) throw new Error("Enter an amount within the allowed range.");
   return minor;
 }
-export function parseUnits(input:string){const v=input.trim();if(!/^\d+(\.\d{1,6})?$/.test(v))throw new Error("Enter units (up to six decimal places).");const [whole,fraction=""]=v.split(".");const n=Number(whole)*1_000_000+Number((fraction+"000000").slice(0,6));if(!Number.isSafeInteger(n)||n<1||n>MAX_UNITS_MICROS)throw new Error("Enter between 0.000001 and 1,000,000 units.");return n;}
+export function parseUnits(input:string){const v=input.replaceAll(",","").trim();if(!/^\d+(\.\d{1,6})?$/.test(v))throw new Error("Enter units (up to six decimal places).");const [whole,fraction=""]=v.split(".");const n=Number(whole)*1_000_000+Number((fraction+"000000").slice(0,6));if(!Number.isSafeInteger(n)||n<1||n>MAX_UNITS_MICROS)throw new Error("Enter between 0.000001 and 1,000,000 units.");return n;}
 export function summarize(data:DashboardData) {
   const byCategory = Object.fromEntries(CATEGORIES.map(category=>[category,0])) as Record<Category,number>;
   for (const holding of data.holdings) byCategory[holding.category]+=convertToNaira(holding.amountMinor,holding.currency,data.settings);

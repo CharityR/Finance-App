@@ -6,7 +6,7 @@ import type {Send} from "./forms";
 export function BetaGuide({onStart}:{onStart:()=>void}){
  return <div className="form-body">
   <p className="form-description">Welcome to KoVault's December closed beta. Help us learn whether one dashboard makes managing money easier.</p>
-  <div className="form-tip"><strong>Use invented financial figures only.</strong><br/>Do not enter actual balances, account numbers, bank credentials or other identifying financial information. Prices and exchange rates in this beta are illustrative, not investment advice.</div>
+  <div className="form-tip"><strong>Use invented financial figures only.</strong><br/>Do not enter actual balances, account numbers, bank credentials or other identifying financial information. Enter published market prices for test holdings. Exchange rates are reference rates, not retail quotes or investment advice.</div>
   <h3>Try these five things</h3>
   <ol style={{paddingLeft:"1.5rem",display:"grid",gap:".65rem"}}>
    <li>Add a savings balance and an emergency fund.</li>
@@ -23,7 +23,7 @@ export function PrivacyNotice(){
  return <div className="form-tip">
   <strong>Beta privacy information</strong>
   <p>KoVault is operated by the person who invited you. Supabase handles account sign-in; KoVault receives your verified email and account identifier. Your fictional entries, settings and goals are stored under that identifier so they persist between visits. The beta is hosted on Vercel and records are stored in Supabase.</p>
-  <p>We use these records to provide the testing experience. No bank account connection or live market-data request is enabled in this beta. Feedback is copied on your device and only shared if you send it to the organizer.</p>
+  <p>We use these records to provide the testing experience. No bank connection or licensed stock quote feed is enabled in this beta. Public reference exchange rates are fetched without transmitting your account records. Feedback is copied on your device and only shared if you send it to the organizer.</p>
   <p>You can export or clear your KoVault test records in Account &amp; settings. Test records persist until deleted; platform logs and backups may have separate retention. Contact the organizer through your invitation channel about access, correction, deletion, or privacy questions. You may also contact the Nigeria Data Protection Commission.</p>
  </div>;
 }

@@ -48,13 +48,14 @@ export function validatedFixtureAction(raw:unknown):DashboardAction|null{
   const parsed=actionSchema.safeParse(raw);if(!parsed.success)return null;const a=parsed.data;
   switch(a.kind){
     case "holding.save":return HOLDING_FIXTURES.some(f=>f.name===a.name&&f.category===a.category&&f.currency===a.currency&&(f.instrumentId??null)===(a.instrumentId??null))&&a.note===TEST_NOTE&&(a.dividendYieldBps==null||DIVIDEND_YIELDS_BPS.includes(a.dividendYieldBps))?a:null;
-    case "investment.save":return isCatalogId(a.instrumentId)&&quantityChoices(a.instrumentId).includes(a.unitsMicros)&&purchasePriceChoices(a.instrumentId).includes(a.averageCostMinor)&&(a.annualDividendPerUnitMinor===null||dividendPerUnitChoices(a.instrumentId).includes(a.annualDividendPerUnitMinor))&&a.note===TEST_NOTE?a:null;
-    case "investment.autoSave":return instrumentFor(a.instrumentId)&&a.note===TEST_NOTE&&(isCustomId(a.instrumentId)?a.manualPriceMinor!==null:a.manualPriceMinor===null)?a:null;
+    case "investment.save":return null;
+    case "investment.autoSave":return instrumentFor(a.instrumentId)&&a.note===TEST_NOTE&&a.manualPriceMinor!==null?a:null;
     case "product.save":return a.note===TEST_NOTE&&/^[A-Za-z0-9][A-Za-z0-9 .&+-]{0,69}$/.test(a.name)?a:null;
-    case "quotes.refresh":case "beta.reset":return a;
-    case "transaction.save":return ACTIVITY_FIXTURES.some(f=>f.name===a.name&&f.category===a.category&&f.type===a.type&&f.currency===a.currency)&&a.rateMinor>0&&a.date<=todayInLagos()&&a.note===TEST_NOTE?a:null;
+    case "quotes.refresh":return null;
+    case "beta.reset":return a;
+    case "transaction.save":return a.rateMinor>0&&/^[A-Za-z0-9][A-Za-z0-9 .&+-]{0,69}$/.test(a.name)&&a.date<=todayInLagos()&&a.note===TEST_NOTE?a:null;
     case "settings.save":return a;
-    case "goals.save":return a;
+    case "goals.save":case "profile.save":return a;
     case "investmentGoals.save":return a;
     case "holding.delete":case "transaction.delete":return a;
   }

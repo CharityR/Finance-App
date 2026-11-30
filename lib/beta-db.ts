@@ -1,10 +1,11 @@
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {emptyDashboard,applyAction,StoreError} from "./state";
 import type {DashboardData} from "./finance";
+import {referenceRates} from "./fx";
 export async function readBeta(client:SupabaseClient,id:string){
- const {data,error}=await client.from("kovault_beta_state").select("payload,revision").eq("user_id",id).maybeSingle();
+ const [{data,error},fx]=await Promise.all([client.from("kovault_beta_state").select("payload,revision").eq("user_id",id).maybeSingle(),referenceRates()]);
  if(error)throw new StoreError("Could not load your test records.",503);
- return {payload:(data?.payload??emptyDashboard()) as DashboardData,revision:data?.revision as number|undefined};
+ const payload=(data?.payload??emptyDashboard()) as DashboardData;if(fx)payload.settings={...payload.settings,...fx};return {payload,revision:data?.revision as number|undefined};
 }
 export async function saveBeta(client:SupabaseClient,id:string,action:unknown){
  const current=await readBeta(client,id),payload=applyAction(current.payload,action);

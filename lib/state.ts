@@ -23,7 +23,7 @@ export function applyAction(previous:DashboardData,raw:unknown):DashboardData{
  case "investment.autoSave":case "investment.save":{
   const i=instrumentFor(a.instrumentId);if(!i)throw new StoreError("Choose a supported investment.");checkRate(i.currency);
   if(d.holdings.some(h=>h.instrumentId===i.id&&h.id!==a.id))throw new StoreError("This investment is already in your portfolio. Update it instead.",409);
-  const custom=isCustomId(i.id),q=custom&&a.kind==="investment.autoSave"&&a.manualPriceMinor?{priceMinor:a.manualPriceMinor,source:"manual" as const,asOf:null,dividend:null}:sampleQuote(i.id);
+  const q=a.kind==="investment.autoSave"&&a.manualPriceMinor?{priceMinor:a.manualPriceMinor,source:"manual" as const,asOf:now,dividend:null}:sampleQuote(i.id);
   value(a.unitsMicros,a.averageCostMinor,i.currency);
   saveHolding(a.id,{name:instrumentLabel(i),category:"Investments",currency:i.currency,amountMinor:value(a.unitsMicros,q.priceMinor,i.currency),instrumentId:i.id,dividendYieldBps:null,unitsMicros:a.unitsMicros,averageCostMinor:a.averageCostMinor,marketPriceMinor:q.priceMinor,quoteSource:q.source,quoteAsOf:q.asOf,annualDividendPerUnitMinor:a.kind==="investment.save"?a.annualDividendPerUnitMinor:q.dividend?.annualMinor??null,dividendFrequency:a.kind==="investment.save"?a.dividendFrequency:q.dividend?.frequency??null,dividendSource:q.dividend?.source??null,dividendAsOf:q.dividend?.asOf??null,note:a.note,updatedAt:now});break;
  }
@@ -31,9 +31,10 @@ export function applyAction(previous:DashboardData,raw:unknown):DashboardData{
  case "holding.delete":if(!d.holdings.some(h=>h.id===a.id))throw new StoreError("Holding not found.",404);d.holdings=d.holdings.filter(h=>h.id!==a.id);break;
  case "transaction.save":{const index=a.id?d.transactions.findIndex(t=>t.id===a.id):-1;if(a.id&&index<0)throw new StoreError("Activity not found.",404);if(!a.id&&d.transactions.length>=2000)throw new StoreError("Activity limit reached.");const t:Transaction={id:a.id??crypto.randomUUID(),name:a.name,type:a.type,category:a.category,currency:a.currency,amountMinor:a.amountMinor,date:a.date,rateMinor:a.rateMinor,note:a.note,updatedAt:now};if(index<0)d.transactions.unshift(t);else d.transactions[index]=t;d.transactions.sort((x,y)=>y.date.localeCompare(x.date)||y.updatedAt.localeCompare(x.updatedAt));break;}
  case "transaction.delete":if(!d.transactions.some(t=>t.id===a.id))throw new StoreError("Activity not found.",404);d.transactions=d.transactions.filter(t=>t.id!==a.id);break;
- case "goals.save":d.settings={...d.settings,savingsGoal:a.savingsGoal,emergencyGoal:a.emergencyGoal,yearlyGoal:a.yearlyGoal};break;
+ case "profile.save":d.settings={...d.settings,preferredName:a.preferredName};break;
+ case "goals.save":d.settings={...d.settings,savingsGoal:a.savingsGoal,emergencyGoal:a.emergencyGoal,yearlyGoal:a.yearlyGoal,localInvestmentGoal:a.localInvestmentGoal??d.settings.localInvestmentGoal,internationalInvestmentGoal:a.internationalInvestmentGoal??d.settings.internationalInvestmentGoal,localDividendGoal:a.localDividendGoal??d.settings.localDividendGoal,internationalDividendGoal:a.internationalDividendGoal??d.settings.internationalDividendGoal};break;
  case "investmentGoals.save":d.settings={...d.settings,localInvestmentGoal:a.localInvestmentGoal,internationalInvestmentGoal:a.internationalInvestmentGoal,localDividendGoal:a.localDividendGoal,internationalDividendGoal:a.internationalDividendGoal};break;
- case "settings.save":{const next={...d.settings,displayCurrency:a.displayCurrency,usdRate:a.usdRate,gbpRate:a.gbpRate,eurRate:a.eurRate,ratesUpdatedAt:now};for(const h of d.holdings)if(!rateFor(next,h.currency))throw new StoreError("Keep an exchange rate for each currency you hold.");d.settings=next;break;}
+ case "settings.save":{const next={...d.settings,displayCurrency:a.displayCurrency,usdRate:a.usdRate,gbpRate:a.gbpRate,eurRate:a.eurRate,ratesUpdatedAt:a.usdRate===d.settings.usdRate&&a.gbpRate===d.settings.gbpRate&&a.eurRate===d.settings.eurRate?d.settings.ratesUpdatedAt:now,rateSource:a.usdRate===d.settings.usdRate&&a.gbpRate===d.settings.gbpRate&&a.eurRate===d.settings.eurRate?d.settings.rateSource:"manual" as const};for(const h of d.holdings)if(!rateFor(next,h.currency))throw new StoreError("Keep an exchange rate for each currency you hold.");d.settings=next;break;}
  }
  return d;
 }
