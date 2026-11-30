@@ -49,9 +49,9 @@ export function validatedFixtureAction(raw:unknown):DashboardAction|null{
   switch(a.kind){
     case "holding.save":return HOLDING_FIXTURES.some(f=>f.name===a.name&&f.category===a.category&&f.currency===a.currency&&(f.instrumentId??null)===(a.instrumentId??null))&&a.note===TEST_NOTE&&(a.dividendYieldBps==null||DIVIDEND_YIELDS_BPS.includes(a.dividendYieldBps))?a:null;
     case "investment.save":return null;
-    case "investment.autoSave":return instrumentFor(a.instrumentId)&&a.note===TEST_NOTE&&a.manualPriceMinor!==null?a:null;
+    case "investment.autoSave":return instrumentFor(a.instrumentId)&&a.note===TEST_NOTE?a:null;
     case "product.save":return a.note===TEST_NOTE&&/^[A-Za-z0-9][A-Za-z0-9 .&+-]{0,69}$/.test(a.name)?a:null;
-    case "quotes.refresh":return null;
+    case "quotes.refresh":return a;
     case "beta.reset":return a;
     case "transaction.save":return a.rateMinor>0&&/^[A-Za-z0-9][A-Za-z0-9 .&+-]{0,69}$/.test(a.name)&&a.date<=todayInLagos()&&a.note===TEST_NOTE?a:null;
     case "settings.save":return a;

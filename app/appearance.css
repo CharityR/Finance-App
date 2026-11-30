@@ -1,6 +1,6 @@
 /* Investment search and automatic-data cards: compact, touch-friendly. */
 .security-search-results{display:grid;gap:6px;max-height:300px;overflow:auto;overscroll-behavior:contain}
-.security-search-row{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px;display:grid;grid-template-columns:62px minmax(0,1fr) 18px;gap:10px;align-items:center;text-align:left;min-height:54px;width:100%}
+.security-search-row{border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:10px;display:grid;grid-template-columns:62px minmax(0,1fr) 42px;gap:10px;align-items:center;text-align:left;min-height:54px;width:100%}
 .security-search-row:hover,.security-search-row:focus-visible{background:var(--soft)}
 .security-search-row>span:nth-child(2){min-width:0;display:grid;gap:4px}.security-search-row strong{font-size:.86rem;overflow-wrap:anywhere}.security-search-row small{font-size:.74rem;color:var(--muted)}.security-search-row>span:last-child{font-weight:750;color:var(--green);font-size:1.15rem}
 .search-ticker{font-size:.77rem;font-weight:750;color:var(--green);background:var(--soft);padding:8px 3px;border-radius:7px;text-align:center;overflow-wrap:anywhere}
@@ -28,4 +28,4 @@ html[data-theme="dark"] :is(.beta-notice,.app-test-note){background:#3a3320;colo
 html[data-theme="dark"] :is(.home-metric-icon.blue,.goal.yearly .goal-icon,.goal.yearly .goal-top>strong){background:#29384e;color:#acc8ef}html[data-theme="dark"] :is(.home-metric-icon.gold,.goal.emergency .goal-icon,.goal.emergency .goal-top>strong,.metric-icon.expense,.holding-icon.expense,.money-summary-button.owed .summary-icon){background:#443727;color:#f2c586}
 html[data-theme="dark"] .positive{color:#a0e4af!important}html[data-theme="dark"] .negative{color:#ffb0a6!important}html[data-theme="dark"] .field input::placeholder{color:#91a597}
 html[data-theme="dark"] .dialog::backdrop{background:#050c08cb}html[data-theme="dark"] .toast{background:#314d39;color:var(--ink)}
-@media(max-width:410px){.appearance-options button{font-size:.78rem}.appearance-options button svg{width:14px;height:14px}.security-search-row{grid-template-columns:55px minmax(0,1fr) 16px;gap:8px}.field-row:has(input){grid-template-columns:1fr 1fr}}
+@media(max-width:410px){.appearance-options button{font-size:.78rem}.appearance-options button svg{width:14px;height:14px}.security-search-row{grid-template-columns:55px minmax(0,1fr) 42px;gap:8px}.field-row:has(input){grid-template-columns:1fr 1fr}}

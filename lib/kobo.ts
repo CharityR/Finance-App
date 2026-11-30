@@ -1,5 +1,20 @@
 import type {Instrument} from "./investments";
-import type {MarketQuote} from "./quotes";
+import {parseDividendHistory,type MarketQuote,type DividendSnapshot} from "./quotes";
+
+export function parseKoboDividends(raw:unknown,asOf:string):DividendSnapshot|null{
+  if(!raw||typeof raw!=="object")return null;
+  const data=raw as {success?:boolean;history?:unknown[]};
+  if(!data.success||!Array.isArray(data.history))return null;
+  const rows=data.history.map(item=>{
+    if(!item||typeof item!=="object")return null;
+    const r=item as Record<string,unknown>;
+    if(r.currency!=="NGN")return null;
+    return {date:r.pay_date,amount:r.dividend_per_share};
+  });
+  if(rows.some(r=>r===null))return null;
+  const result=parseDividendHistory(rows,asOf);
+  return result?{...result,source:"kobo"}:null;
+}
 
 export type KoboRow={instrument:Instrument;quote:MarketQuote|null};
 export function parseKoboStocks(raw:unknown):KoboRow[]{

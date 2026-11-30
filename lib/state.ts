@@ -1,12 +1,12 @@
 import {DEFAULT_SETTINGS,MAX_MINOR,rateFor,valueForUnits,type DashboardData,type Holding,type Transaction} from "./finance";
 import {instrumentFor,instrumentLabel,isCustomId} from "./investments";
-import {sampleQuote} from "./quotes";
+import type {MarketQuote} from "./quotes";
 import {PRODUCT_CATEGORY} from "./products";
 import {validatedFixtureAction} from "./fixtures";
 export class StoreError extends Error{constructor(message:string,readonly status=400){super(message)}}
 export const emptyDashboard=():DashboardData=>({settings:{...DEFAULT_SETTINGS},holdings:[],transactions:[]});
 function value(units:number,price:number,currency:string){const n=valueForUnits(units,price);if(n>(currency==="NGN"?MAX_MINOR:100_000_000))throw new StoreError("Investment exceeds the beta limit.");return n;}
-export function applyAction(previous:DashboardData,raw:unknown):DashboardData{
+export function applyAction(previous:DashboardData,raw:unknown,quotes:Record<string,MarketQuote>={}):DashboardData{
  const a=validatedFixtureAction(raw);if(!a)throw new StoreError("Check your test entry.");
  const d=structuredClone(previous),now=new Date().toISOString();
  const checkRate=(c:Holding["currency"])=>{if(!rateFor(d.settings,c))throw new StoreError("Set the exchange rate in Account settings first.");};
@@ -23,11 +23,12 @@ export function applyAction(previous:DashboardData,raw:unknown):DashboardData{
  case "investment.autoSave":case "investment.save":{
   const i=instrumentFor(a.instrumentId);if(!i)throw new StoreError("Choose a supported investment.");checkRate(i.currency);
   if(d.holdings.some(h=>h.instrumentId===i.id&&h.id!==a.id))throw new StoreError("This investment is already in your portfolio. Update it instead.",409);
-  const q=a.kind==="investment.autoSave"&&a.manualPriceMinor?{priceMinor:a.manualPriceMinor,source:"manual" as const,asOf:now,dividend:null}:sampleQuote(i.id);
+  const q=a.kind==="investment.autoSave"&&a.manualPriceMinor?{priceMinor:a.manualPriceMinor,source:"manual" as const,asOf:now,dividend:null}:quotes[i.id];
+  if(!q||q.source==="sample")throw new StoreError("Market price unavailable. Enter a published price manually.",503);
   value(a.unitsMicros,a.averageCostMinor,i.currency);
   saveHolding(a.id,{name:instrumentLabel(i),category:"Investments",currency:i.currency,amountMinor:value(a.unitsMicros,q.priceMinor,i.currency),instrumentId:i.id,dividendYieldBps:null,unitsMicros:a.unitsMicros,averageCostMinor:a.averageCostMinor,marketPriceMinor:q.priceMinor,quoteSource:q.source,quoteAsOf:q.asOf,annualDividendPerUnitMinor:a.kind==="investment.save"?a.annualDividendPerUnitMinor:q.dividend?.annualMinor??null,dividendFrequency:a.kind==="investment.save"?a.dividendFrequency:q.dividend?.frequency??null,dividendSource:q.dividend?.source??null,dividendAsOf:q.dividend?.asOf??null,note:a.note,updatedAt:now});break;
  }
- case "quotes.refresh":d.holdings=d.holdings.map(h=>{if(!h.instrumentId||h.unitsMicros==null||isCustomId(h.instrumentId)||h.quoteSource==="manual")return h;const q=sampleQuote(h.instrumentId);return {...h,amountMinor:value(h.unitsMicros,q.priceMinor,h.currency),marketPriceMinor:q.priceMinor,quoteSource:q.source,quoteAsOf:q.asOf,annualDividendPerUnitMinor:q.dividend?.annualMinor??null,dividendFrequency:q.dividend?.frequency??null,dividendSource:q.dividend?.source??null,dividendAsOf:q.dividend?.asOf??null,updatedAt:now};});break;
+ case "quotes.refresh":d.holdings=d.holdings.map(h=>{if(!h.instrumentId||h.unitsMicros==null||isCustomId(h.instrumentId))return h;const q=quotes[h.instrumentId];if(!q||q.source==="sample")return h;return {...h,amountMinor:value(h.unitsMicros,q.priceMinor,h.currency),marketPriceMinor:q.priceMinor,quoteSource:q.source,quoteAsOf:q.asOf,annualDividendPerUnitMinor:q.dividend?.annualMinor??null,dividendFrequency:q.dividend?.frequency??null,dividendSource:q.dividend?.source??null,dividendAsOf:q.dividend?.asOf??null,updatedAt:now};});break;
  case "holding.delete":if(!d.holdings.some(h=>h.id===a.id))throw new StoreError("Holding not found.",404);d.holdings=d.holdings.filter(h=>h.id!==a.id);break;
  case "transaction.save":{const index=a.id?d.transactions.findIndex(t=>t.id===a.id):-1;if(a.id&&index<0)throw new StoreError("Activity not found.",404);if(!a.id&&d.transactions.length>=2000)throw new StoreError("Activity limit reached.");const t:Transaction={id:a.id??crypto.randomUUID(),name:a.name,type:a.type,category:a.category,currency:a.currency,amountMinor:a.amountMinor,date:a.date,rateMinor:a.rateMinor,note:a.note,updatedAt:now};if(index<0)d.transactions.unshift(t);else d.transactions[index]=t;d.transactions.sort((x,y)=>y.date.localeCompare(x.date)||y.updatedAt.localeCompare(x.updatedAt));break;}
  case "transaction.delete":if(!d.transactions.some(t=>t.id===a.id))throw new StoreError("Activity not found.",404);d.transactions=d.transactions.filter(t=>t.id!==a.id);break;

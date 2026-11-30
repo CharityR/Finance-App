@@ -1,7 +1,7 @@
 import {valueForUnits,type Currency,type Holding,type DividendFrequency} from "./finance";
 import {instrumentFor} from "./investments";
 
-export type DividendSnapshot={annualMinor:number;frequency:DividendFrequency|null;source:"sample"|"finnhub";asOf:string|null};
+export type DividendSnapshot={annualMinor:number;frequency:DividendFrequency|null;source:"sample"|"finnhub"|"kobo";asOf:string|null};
 export type MarketQuote={instrumentId:string;currency:Currency;priceMinor:number;source:"sample"|"finnhub"|"kobo";asOf:string|null;dividend?:DividendSnapshot|null};
 export type QuoteResolver=(instrumentId:string)=>Promise<MarketQuote>;
 // Deliberately fictional training prices, not historical or current market quotes.
