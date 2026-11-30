@@ -1,0 +1,11 @@
+{
+  "name": "KoVault Financial",
+  "short_name": "KoVault",
+  "description": "Your financial life in one place",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f2f5f0",
+  "theme_color": "#123e2b",
+  "icons": [{"src":"/favicon.svg","sizes":"any","type":"image/svg+xml","purpose":"any"}]
+}

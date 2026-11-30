@@ -1,0 +1,123 @@
+import { z } from "zod";
+
+export const CURRENCIES = ["NGN", "USD", "GBP", "EUR"] as const;
+export const CATEGORIES = ["Investments", "Savings", "Emergency fund", "Cash", "Other assets", "Debt"] as const;
+export const CURRENCY_LABELS = { NGN: "NGN · Nigerian naira", USD: "USD · US dollar", GBP: "GBP · British pound", EUR: "EUR · Euro" };
+export const INCOME_CATEGORIES = ["Salary", "Business", "Freelance", "Investment income", "Gift", "Other income"] as const;
+export const EXPENSE_CATEGORIES = ["Food", "Transport", "Housing", "Utilities", "Shopping", "Health", "Education", "Giving", "Subscriptions", "Other expense"] as const;
+export type Currency = typeof CURRENCIES[number];
+export type Category = typeof CATEGORIES[number];
+export type DisplayCurrency = "NGN" | "USD";
+export const DIVIDEND_FREQUENCIES=["monthly","quarterly","semiannual","annual"] as const;
+export type DividendFrequency=typeof DIVIDEND_FREQUENCIES[number];
+export const PRODUCT_TYPES=["mutual-fund","money-market","bond","treasury-bill","locked-savings"] as const;
+export type ProductType=typeof PRODUCT_TYPES[number];
+export type ProductDetails={type:ProductType;principalMinor:number;annualRateBps:number|null;startDate:string|null;maturityDate:string|null;faceValueMinor:number|null;frequency:DividendFrequency|null};
+export type Holding = {id:string; name:string; category:Category; currency:Currency; amountMinor:number; instrumentId:string|null; dividendYieldBps:number|null; unitsMicros?:number|null;averageCostMinor?:number|null;marketPriceMinor?:number|null;annualDividendPerUnitMinor?:number|null;dividendFrequency?:DividendFrequency|null;dividendSource?:"sample"|"finnhub"|null;dividendAsOf?:string|null;quoteSource?:"sample"|"finnhub"|"kobo"|"manual"|null;quoteAsOf?:string|null;product?:ProductDetails|null;note:string; updatedAt:string};
+export type Transaction = {id:string; name:string; type:"income"|"expense"; category:string; currency:Currency; amountMinor:number; date:string; rateMinor:number; note:string; updatedAt:string};
+export type Settings = {displayCurrency:DisplayCurrency; usdRate:number; gbpRate:number; eurRate:number; savingsGoal:number; emergencyGoal:number; yearlyGoal:number; localInvestmentGoal:number; internationalInvestmentGoal:number; localDividendGoal:number; internationalDividendGoal:number; ratesUpdatedAt:string|null};
+export type DashboardData = {settings:Settings; holdings:Holding[]; transactions:Transaction[]};
+export const DEFAULT_SETTINGS: Settings = {displayCurrency:"NGN", usdRate:0, gbpRate:0, eurRate:0, savingsGoal:0, emergencyGoal:0, yearlyGoal:0, localInvestmentGoal:0,internationalInvestmentGoal:0,localDividendGoal:0,internationalDividendGoal:0,ratesUpdatedAt:null};
+export const ASSET_COLORS: Record<Category,string> = {Investments:"#246c49",Savings:"#8ab266","Emergency fund":"#dda94b",Cash:"#6c90af","Other assets":"#a48acb",Debt:"#c67e58"};
+export const MAX_MINOR = 100_000_000_000; // Up to 1 billion units per NGN record.
+const MAX_FOREIGN_MINOR = 100_000_000; // Up to 1 million units per foreign record.
+export const MAX_UNITS_MICROS=1_000_000_000_000; // 1 million whole shares, or fractional units.
+export const MAX_UNIT_PRICE_MINOR=100_000_000;
+const name = z.string().trim().min(1).max(70);
+const note = z.string().trim().max(300);
+const uuid = z.string().uuid();
+const currency = z.enum(CURRENCIES);
+const amountMinor = z.number().int().min(0).max(MAX_MINOR);
+const rate = z.number().int().min(0).max(1_000_000); // rates in kobo per foreign currency unit
+const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
+  const d = new Date(`${value}T00:00:00Z`); return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10) === value && value >= "1900-01-01" && value <= "2100-12-31";
+}, "Enter a valid date");
+const holdingSchema = z.object({kind:z.literal("holding.save"),id:uuid.optional(),name,category:z.enum(CATEGORIES),currency,amountMinor,note,instrumentId:z.string().max(40).nullable().optional(),dividendYieldBps:z.number().int().min(0).max(2000).nullable().optional()}).strict();
+const transactionSchema = z.object({kind:z.literal("transaction.save"),id:uuid.optional(),name,type:z.enum(["income","expense"]),category:z.string().max(30),currency,amountMinor:amountMinor.min(1),date,rateMinor:rate.min(1),note}).strict();
+export const actionSchema = z.discriminatedUnion("kind", [
+  holdingSchema, transactionSchema,
+  z.object({kind:z.literal("investment.save"),id:uuid.optional(),instrumentId:z.string().max(40),unitsMicros:z.number().int().min(1).max(2_000_000_000),averageCostMinor:amountMinor.max(100000000).min(1),annualDividendPerUnitMinor:amountMinor.max(100000000).nullable(),dividendFrequency:z.enum(DIVIDEND_FREQUENCIES).nullable(),note}).strict(),
+  z.object({kind:z.literal("investment.autoSave"),id:uuid.optional(),instrumentId:z.string().max(40),unitsMicros:z.number().int().min(1).max(MAX_UNITS_MICROS),averageCostMinor:amountMinor.max(MAX_UNIT_PRICE_MINOR).min(1),manualPriceMinor:amountMinor.max(MAX_UNIT_PRICE_MINOR).min(1).nullable(),note}).strict(),
+  z.object({kind:z.literal("product.save"),id:uuid.optional(),name,currency,amountMinor,product:z.object({type:z.enum(PRODUCT_TYPES),principalMinor:amountMinor.min(1),annualRateBps:z.number().int().min(0).max(100000).nullable(),startDate:date.nullable(),maturityDate:date.nullable(),faceValueMinor:amountMinor.min(1).nullable(),frequency:z.enum(DIVIDEND_FREQUENCIES).nullable()}).strict(),note}).strict(),
+  z.object({kind:z.literal("quotes.refresh")}).strict(),
+  z.object({kind:z.literal("beta.reset"),confirmation:z.literal("RESET")}).strict(),
+  z.object({kind:z.literal("holding.delete"),id:uuid}).strict(),
+  z.object({kind:z.literal("transaction.delete"),id:uuid}).strict(),
+  z.object({kind:z.literal("goals.save"),savingsGoal:amountMinor,emergencyGoal:amountMinor,yearlyGoal:amountMinor}).strict(),
+  z.object({kind:z.literal("investmentGoals.save"),localInvestmentGoal:amountMinor,internationalInvestmentGoal:amountMinor.max(MAX_FOREIGN_MINOR),localDividendGoal:amountMinor,internationalDividendGoal:amountMinor.max(MAX_FOREIGN_MINOR)}).strict(),
+  z.object({kind:z.literal("settings.save"),displayCurrency:z.enum(["NGN","USD"]),usdRate:rate,gbpRate:rate,eurRate:rate}).strict(),
+]).superRefine((action,ctx) => {
+  if ((action.kind === "holding.save" || action.kind === "transaction.save") && action.currency !== "NGN" && action.amountMinor > MAX_FOREIGN_MINOR) ctx.addIssue({code:"custom",message:"Foreign currency amounts must be no more than 1,000,000.",path:["amountMinor"]});
+  if(action.kind==="holding.save"&&(action.category!=="Investments"||!action.instrumentId)&& (action.instrumentId!=null||action.dividendYieldBps!=null))ctx.addIssue({code:"custom",message:"Choose a specific investment before recording a dividend assumption.",path:["instrumentId"]});
+  if(action.kind==="investment.save"&&action.dividendFrequency!==null&&!(action.annualDividendPerUnitMinor&&action.annualDividendPerUnitMinor>0))ctx.addIssue({code:"custom",message:"Set a positive annual dividend assumption before choosing a payment frequency.",path:["dividendFrequency"]});
+  if(action.kind==="product.save"){
+    const p=action.product,term=["bond","treasury-bill","locked-savings"].includes(p.type),face=p.type==="bond"||p.type==="treasury-bill",rateNeeded=p.type==="bond"||p.type==="locked-savings";
+    const issue=(message:string)=>ctx.addIssue({code:"custom",message,path:["product"]});
+    if(action.currency!=="NGN"&&Math.max(action.amountMinor,p.principalMinor,p.faceValueMinor??0)>MAX_FOREIGN_MINOR)issue("Foreign-currency balances must be no more than 1,000,000.");
+    if(term&&(!p.startDate||!p.maturityDate||p.startDate>=p.maturityDate))issue("Enter a maturity date after the start date.");
+    if(!term&&(p.startDate!==null||p.maturityDate!==null))issue("Only term products accept maturity dates.");
+    if(face!== (p.faceValueMinor!==null))issue("Enter face value for bonds and Treasury bills only.");
+    if(p.type==="treasury-bill"&&p.faceValueMinor!==null&&p.faceValueMinor<p.principalMinor)issue("Treasury bill face value must be at least the purchase amount.");
+    if(rateNeeded&&p.annualRateBps===null)issue("Enter the annual interest or coupon rate.");
+    if((p.type==="mutual-fund"||p.type==="treasury-bill")&&p.annualRateBps!==null)issue("This product uses its current value and purchase or redemption amount rather than an assumed interest rate.");
+    if((p.type==="bond")!==(p.frequency!==null))issue("Choose a coupon payment frequency for bonds only.");
+  }
+  if (action.kind === "transaction.save") {
+    const valid:string[] = action.type === "income" ? [...INCOME_CATEGORIES] : [...EXPENSE_CATEGORIES];
+    if (!valid.includes(action.category)) ctx.addIssue({code:"custom",message:"Choose a valid transaction category.",path:["category"]});
+    if(action.currency==="NGN" && action.rateMinor!==100) ctx.addIssue({code:"custom",message:"Naira transactions use the naira amount directly.",path:["rateMinor"]});
+  }
+  if (action.kind === "settings.save" && action.displayCurrency === "USD" && action.usdRate === 0) ctx.addIssue({code:"custom",message:"Set a USD conversion rate before selecting USD.",path:["usdRate"]});
+});
+export type DashboardAction = z.infer<typeof actionSchema>;
+
+export function rateFor(settings:Settings, currency:Currency) {
+  return currency === "NGN" ? 100 : currency === "USD" ? settings.usdRate : currency === "GBP" ? settings.gbpRate : settings.eurRate;
+}
+export function convertToNaira(amountMinor:number, currency:Currency, settings:Settings) {
+  const rate = rateFor(settings,currency);
+  return rate ? Math.round(amountMinor * rate / 100) : 0;
+}
+export function valueForUnits(unitsMicros:number,priceMinor:number){if(!Number.isSafeInteger(unitsMicros)||!Number.isSafeInteger(priceMinor)||unitsMicros<0||priceMinor<0)throw new Error("Invalid investment quantity or price.");const value=Number((BigInt(unitsMicros)*BigInt(priceMinor)+BigInt(500000))/BigInt(1000000));if(!Number.isSafeInteger(value))throw new Error("Investment value is too large.");return value;}
+export function transactionNaira(transaction:Transaction){return Math.round(transaction.amountMinor*transaction.rateMinor/100);}
+export function displayValue(nairaMinor:number, settings:Settings) {
+  return settings.displayCurrency === "USD" && settings.usdRate ? Math.round(nairaMinor * 100 / settings.usdRate) : nairaMinor;
+}
+export function money(minor:number, currency:Currency="NGN", decimals?:boolean) {
+  const prefix = {NGN:"₦",USD:"$",GBP:"£",EUR:"€"}[currency];
+  return (minor<0?"−":"") + prefix + new Intl.NumberFormat("en-NG",{maximumFractionDigits:decimals || currency!=="NGN"?2:0,minimumFractionDigits:currency!=="NGN"?2:0}).format(Math.abs(minor)/100);
+}
+export function amountInput(minor:number) { return minor ? (minor/100).toFixed(2).replace(/\.00$/,"") : ""; }
+export function parseAmount(input:string, allowZero=false) {
+  if (allowZero && input.trim()==="") return 0;
+  if (!/^\d+(\.\d{1,2})?$/.test(input.trim())) throw new Error("Enter a valid amount with up to two decimal places.");
+  const [whole,fraction=""] = input.trim().split(".");
+  const minor=Number(whole)*100+Number((fraction+"00").slice(0,2));
+  if (!Number.isSafeInteger(minor) || minor > MAX_MINOR || minor < (allowZero?0:1)) throw new Error("Enter an amount within the allowed range.");
+  return minor;
+}
+export function parseUnits(input:string){const v=input.trim();if(!/^\d+(\.\d{1,6})?$/.test(v))throw new Error("Enter units (up to six decimal places).");const [whole,fraction=""]=v.split(".");const n=Number(whole)*1_000_000+Number((fraction+"000000").slice(0,6));if(!Number.isSafeInteger(n)||n<1||n>MAX_UNITS_MICROS)throw new Error("Enter between 0.000001 and 1,000,000 units.");return n;}
+export function summarize(data:DashboardData) {
+  const byCategory = Object.fromEntries(CATEGORIES.map(category=>[category,0])) as Record<Category,number>;
+  for (const holding of data.holdings) byCategory[holding.category]+=convertToNaira(holding.amountMinor,holding.currency,data.settings);
+  const assets=CATEGORIES.filter(c=>c!=="Debt").reduce((total,c)=>total+byCategory[c],0);
+  const debt=byCategory.Debt;
+  const allocation=CATEGORIES.filter(c=>c!=="Debt").map(category=>({category,value:byCategory[category],share:assets?byCategory[category]/assets*100:0,displayShare:0,color:ASSET_COLORS[category]}));
+  for (const a of allocation) a.displayShare=Math.floor(a.share);
+  if(assets>0){ const sorted=[...allocation].sort((a,b)=>(b.share-b.displayShare)-(a.share-a.displayShare));const missing=100-allocation.reduce((n,a)=>n+a.displayShare,0);for(let i=0;i<missing;i++)sorted[i%sorted.length].displayShare++; }
+  return {assets,debt,netWorth:assets-debt,byCategory,allocation};
+}
+export function monthSummary(data:DashboardData, month:string) {
+  let income=0,expense=0;
+  const categories:Record<string,number>={};
+  for (const t of data.transactions.filter(t=>t.date.slice(0,7)===month)) {
+    const value=transactionNaira(t);
+    if(t.type==="income") income+=value;else{expense+=value;categories[t.category]=(categories[t.category]??0)+value;}
+  }
+  return {income,expense,net:income-expense,categories:Object.entries(categories).sort((a,b)=>b[1]-a[1])};
+}
+export function progress(current:number,target:number) {
+  return {target,current,percent:target>0?Math.max(0,Math.round(100*current/target)):0,width:target>0?Math.max(0,Math.min(100,100*current/target)):0,remaining:Math.max(0,target-current),reached:target>0&&current>=target};
+}
+export function todayInLagos() { const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Africa/Lagos",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());return ["year","month","day"].map(key=>parts.find(p=>p.type===key)?.value).join("-"); }
+export function csvCell(value:unknown){let result=String(value??"");if(/^\s*[=+\-@]|^[\t\r]/.test(result))result="'"+result;return `"${result.replaceAll('"','""')}"`;}
