@@ -30,7 +30,7 @@ export async function register(form:FormData){
    redirect("/?mode=register&message=Registration+could+not+finish.+Check+your+email+address+and+try+again.+If+you+already+registered,+sign+in+or+reset+your+password.");
  }
  if(data.session)redirect("/");
- redirect("/?message=Check+your+inbox+and+spam.+Open+the+verification+link+in+the+same+browser+you+used+to+register.+Then+sign+in.");
+ redirect("/?message=Check+your+inbox+and+spam+for+your+verification+email.+Then+sign+in.");
 }
 export async function logout(){const client=await supabase();await client.auth.signOut();redirect("/");}
 export async function requestPasswordReset(form:FormData){
