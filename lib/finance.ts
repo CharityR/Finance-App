@@ -14,7 +14,7 @@ export const PRODUCT_TYPES=["mutual-fund","money-market","bond","treasury-bill",
 export type ProductType=typeof PRODUCT_TYPES[number];
 export type ProductDetails={type:ProductType;principalMinor:number;annualRateBps:number|null;startDate:string|null;maturityDate:string|null;faceValueMinor:number|null;frequency:DividendFrequency|null};
 export type Holding = {id:string; name:string; category:Category; currency:Currency; amountMinor:number; instrumentId:string|null; dividendYieldBps:number|null; unitsMicros?:number|null;averageCostMinor?:number|null;costBasisMinor?:number|null;marketPriceMinor?:number|null;annualDividendPerUnitMinor?:number|null;dividendFrequency?:DividendFrequency|null;dividendSource?:"sample"|"finnhub"|"kobo"|null;dividendAsOf?:string|null;quoteSource?:"sample"|"finnhub"|"kobo"|"manual"|null;quoteAsOf?:string|null;product?:ProductDetails|null;note:string; updatedAt:string};
-export type Transaction = {id:string; name:string; type:"income"|"expense"; category:string; currency:Currency; amountMinor:number; date:string; rateMinor:number; accountId?:string|null; note:string; updatedAt:string};
+export type Transaction = {id:string; name:string; type:"income"|"expense"; category:string; currency:Currency; amountMinor:number; date:string; rateMinor:number; accountId?:string|null; balanceDetached?:boolean; note:string; updatedAt:string};
 export type GoalKey="savings"|"emergency"|"yearly"|"localInvest"|"localDividend"|"intlInvest"|"intlDividend";
 export type GoalDates=Partial<Record<GoalKey,string|null>>;
 export type Settings = {displayCurrency:DisplayCurrency; usdRate:number; gbpRate:number; eurRate:number; savingsGoal:number; emergencyGoal:number; yearlyGoal:number; localInvestmentGoal:number; internationalInvestmentGoal:number; localDividendGoal:number; internationalDividendGoal:number; ratesUpdatedAt:string|null;rateSource?:"frankfurter"|"manual";preferredName?:string;goalDates?:GoalDates};
@@ -54,7 +54,7 @@ export const actionSchema = z.discriminatedUnion("kind", [
   z.object({kind:z.literal("wealth.snapshot")}).strict(),
   z.object({kind:z.literal("wealth.checkin")}).strict(),
   z.object({kind:z.literal("beta.reset"),confirmation:z.literal("RESET")}).strict(),
-  z.object({kind:z.literal("holding.delete"),id:uuid}).strict(),
+  z.object({kind:z.literal("holding.delete"),id:uuid,detachLinked:z.boolean().optional()}).strict(),
   z.object({kind:z.literal("transaction.delete"),id:uuid}).strict(),
   z.object({kind:z.literal("goals.save"),savingsGoal:amountMinor,emergencyGoal:amountMinor,yearlyGoal:amountMinor,localInvestmentGoal:amountMinor.optional(),internationalInvestmentGoal:amountMinor.max(MAX_FOREIGN_MINOR).optional(),localDividendGoal:amountMinor.optional(),internationalDividendGoal:amountMinor.max(MAX_FOREIGN_MINOR).optional(),goalDates:z.object({savings:date.nullable().optional(),emergency:date.nullable().optional(),yearly:date.nullable().optional(),localInvest:date.nullable().optional(),localDividend:date.nullable().optional(),intlInvest:date.nullable().optional(),intlDividend:date.nullable().optional()}).strict().optional()}).strict(),
   z.object({kind:z.literal("profile.save"),preferredName:z.string().trim().min(1).max(50)}).strict(),
