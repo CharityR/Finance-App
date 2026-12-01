@@ -55,3 +55,5 @@
 .period-filter{display:grid;gap:8px;min-width:0;max-width:100%}.period-filter .field{font-size:.8rem}.trade-history{padding:16px;display:grid;gap:12px;margin:15px 0}.trade-row{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--line);padding:10px 0;align-items:center}.trade-row>div{display:grid;gap:4px;min-width:0}.trade-row>div:last-child{text-align:right}.trade-row small{color:var(--muted);font-size:.74rem}.trade-row strong{font-size:.87rem;overflow-wrap:anywhere}
 
 .money-screen .screen-heading h1{font-size:clamp(1.35rem,2.2vw,1.8rem);margin:0}.money-screen .screen-heading .eyebrow:empty,.money-screen .screen-heading p:empty{display:none}.money-screen .screen-heading{margin-bottom:16px}
+
+.screen-actions{display:flex;justify-content:flex-end;align-items:center;margin:0 0 14px;min-width:0}.screen-actions .button{width:auto;max-width:100%}.compact-explanation{padding:12px 16px;font-size:.85rem;color:var(--muted)}.compact-explanation summary{cursor:pointer;font-weight:600}.compact-explanation p{margin:8px 0 0;line-height:1.5}.activity-month-tab{justify-content:flex-end}.dialog-title h2{margin-top:0}
