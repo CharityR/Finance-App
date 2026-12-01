@@ -103,3 +103,26 @@
 .money-list-top{padding:12px 13px}
 .stat-tile,.money-summary-button{padding:12px}
 }
+
+/* Compact search results and portfolio lists, including long symbols and names. */
+.security-search-results{display:grid;gap:4px;min-width:0;max-height:300px;overflow:auto;overscroll-behavior:contain}
+.security-search-results:empty{display:none}
+.security-search-row{display:grid;grid-template-columns:minmax(48px,64px) minmax(0,1fr) 22px;align-items:center;gap:9px;padding:8px 10px;min-height:52px;width:100%;text-align:left;min-width:0;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink)}
+.security-search-row:hover{border-color:var(--green)}
+.security-search-row>span:nth-child(2){min-width:0;display:grid;gap:2px}
+.security-search-row strong,.security-search-row small{white-space:normal;overflow-wrap:anywhere;line-height:1.25}
+.security-search-row strong{font-size:.88rem}
+.security-search-row small{font-size:.75rem;color:var(--muted)}
+.security-search-row>span:last-child{display:grid;place-items:center;width:22px;color:var(--green)}
+.security-search-row>span:last-child svg{width:18px;height:18px}
+.search-ticker{display:grid;place-items:center;min-width:0;max-width:100%;padding:5px 3px;font-size:.74rem;overflow-wrap:anywhere;white-space:normal;line-height:1.15;background:var(--line);color:var(--ink);border-radius:8px}
+.selected-security{padding:10px 12px;min-height:0;gap:10px}
+.selected-security>div{min-width:0;overflow-wrap:anywhere}
+.compact-investment>summary.investment-line,.experience-shell .balance-line,.experience-shell .investment-line{min-height:54px;padding:8px 12px;gap:9px;grid-template-columns:36px minmax(0,1.25fr) minmax(0,.8fr) 23px}
+.experience-shell .balance-line .holding-icon,.experience-shell .investment-line .holding-icon,.experience-shell .investment-line .ticker-box{width:35px;height:35px}
+.experience-shell .balance-line-value strong,.experience-shell .investment-line-value strong{font-size:.92rem;overflow-wrap:anywhere}
+.experience-shell .security-label strong,.experience-shell .balance-line-name strong{font-size:.91rem}
+.experience-shell .security-label small,.experience-shell .balance-line-name small,.experience-shell .investment-line-value small,.experience-shell .balance-line-value small{font-size:.75rem;line-height:1.25}
+.action-choice{min-height:54px;padding:8px 10px;gap:9px}
+.action-choice-icon{width:34px;height:34px}
+@media(max-width:480px){.security-search-row{grid-template-columns:minmax(42px,55px) minmax(0,1fr) 19px;gap:6px;padding:7px 8px}.compact-investment>summary.investment-line,.experience-shell .balance-line,.experience-shell .investment-line{grid-template-columns:29px minmax(0,1fr) minmax(0,.9fr) 18px;gap:6px;padding:8px 9px}.experience-shell .balance-line .holding-icon,.experience-shell .investment-line .ticker-box,.experience-shell .investment-line .holding-icon{width:29px;height:31px}.experience-shell .security-label strong,.experience-shell .balance-line-name strong,.experience-shell .balance-line-value strong,.experience-shell .investment-line-value strong{font-size:.82rem}}
