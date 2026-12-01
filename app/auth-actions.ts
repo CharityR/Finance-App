@@ -7,19 +7,28 @@ export async function login(form:FormData){
  const email=String(form.get("email")??"").trim().toLowerCase(),password=String(form.get("password")??"");
  const client=await supabase();
  const {error}=await client.auth.signInWithPassword({email,password});
- if(error)redirect("/?message=Unable+to+sign+in.+Check+your+email+and+password.");
+ if(error){
+   if(error.code==="email_not_confirmed")redirect("/?message=Verify+your+email+first.+Check+your+inbox+and+spam.");
+   if(error.status===429)redirect("/?message=Too+many+attempts.+Please+wait+and+try+again.");
+   redirect("/?message=Email+or+password+incorrect.+New+here%3F+Create+your+beta+account+first.+Already+registered%3F+Use+Forgot+password.");
+ }
  redirect("/");
 }
 export async function register(form:FormData){
  (await cookies()).delete("kovault-recovery");
  const email=String(form.get("email")??"").trim().toLowerCase(),password=String(form.get("password")??"");
- if(!(process.env.KOVAULT_BETA_EMAILS??"").split(",").map(v=>v.trim().toLowerCase()).includes(email))redirect("/?message=Registration+is+limited+to+invited+testers.");
- if(password.length<12)redirect("/?message=Use+at+least+12+characters.");
+ if(!(process.env.KOVAULT_BETA_EMAILS??"").split(",").map(v=>v.trim().toLowerCase()).includes(email))redirect("/?mode=register&message=Use+the+email+address+you+were+invited+with.");
+ if(password.length<12)redirect("/?mode=register&message=Choose+a+password+with+at+least+12+characters.");
  const client=await supabase();
  const origin=process.env.KOVAULT_APP_URL;
- if(!origin)redirect("/?message=Registration+is+not+configured.");
- const {error}=await client.auth.signUp({email,password,options:{emailRedirectTo:origin+"/auth/callback"}});
- if(error)redirect("/?message=Unable+to+register.+Try+again+later.");
+ if(!origin)redirect("/?mode=register&message=Registration+is+not+configured.");
+ const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:origin+"/auth/callback"}});
+ if(error){
+   if(error.code==="weak_password")redirect("/?mode=register&message=Choose+a+stronger+unique+password+with+at+least+12+characters.");
+   if(error.status===429)redirect("/?mode=register&message=Too+many+requests.+Please+wait+and+try+again.");
+   redirect("/?mode=register&message=Unable+to+create+an+account.+If+you+already+registered,+sign+in+or+reset+your+password.");
+ }
+ if(data.session)redirect("/");
  redirect("/?message=Check+your+email+to+verify+your+account.");
 }
 export async function logout(){const client=await supabase();await client.auth.signOut();redirect("/");}
