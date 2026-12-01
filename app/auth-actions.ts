@@ -26,11 +26,11 @@ export async function register(form:FormData){
  const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:origin+"/auth/callback"}});
  if(error){
    if(error.code==="weak_password")redirect("/?mode=register&message=Choose+a+stronger+unique+password+with+at+least+12+characters.");
-   if(error.status===429)redirect("/?mode=register&message=Too+many+requests.+Please+wait+and+try+again.");
-   redirect("/?mode=register&message=Unable+to+create+an+account.+If+you+already+registered,+sign+in+or+reset+your+password.");
+   if(error.status===429)redirect("/?mode=register&message=A+verification+email+may+already+be+on+its+way.+Check+your+inbox+and+spam.+Wait+at+least+60+seconds+before+trying+again.");
+   redirect("/?mode=register&message=Registration+could+not+finish.+Check+your+email+address+and+try+again.+If+you+already+registered,+sign+in+or+reset+your+password.");
  }
  if(data.session)redirect("/");
- redirect("/?message=Check+your+email+to+verify+your+account.");
+ redirect("/?message=Check+your+inbox+and+spam.+Open+the+verification+link+in+the+same+browser+you+used+to+register.+Then+sign+in.");
 }
 export async function logout(){const client=await supabase();await client.auth.signOut();redirect("/");}
 export async function requestPasswordReset(form:FormData){
