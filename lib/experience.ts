@@ -1,5 +1,5 @@
 import {PRODUCT_LABELS} from "./products";
-import {convertToNaira,monthSummary,progress,summarize,todayInLagos,transactionNaira,type Category,type DashboardData,type Holding,type Transaction} from "./finance";
+import {convertToNaira,displayValue,money,rateFor,monthSummary,progress,summarize,todayInLagos,transactionNaira,type Category,type DashboardData,type Holding,type Transaction} from "./finance";
 import {investmentGoalValue,investmentSummary} from "./investments";
 export type Page="home"|"money"|"invest"|"goals";
 export type MoneyView="balances"|"activity";
@@ -44,14 +44,25 @@ export function allGoals(data:DashboardData){
 }
 export type MoneyGoal=ReturnType<typeof allGoals>[number];
 export function goalCounts(data:DashboardData){const active=allGoals(data).filter(g=>g.target>0);return {active:active.length,complete:active.filter(g=>g.current!==null&&progress(g.current,g.target).reached).length};}
-export function usefulInsight(data:DashboardData){
-  const t=summarize(data),i=investmentSummary(data),lastMonth=previousMonth(),expenses=monthSummary(data,lastMonth).expense;
-  if(!data.holdings.length)return {kind:"holding" as const,title:"Start with what you have",description:"Add a savings account, investment, cash balance or debt to see your financial picture.",icon:"wallet",action:"Add your first balance"};
-  if(t.byCategory["Emergency fund"]>0&&expenses>0){const months=t.byCategory["Emergency fund"]/expenses;return {kind:"goals" as const,title:`Your emergency fund covers ${months.toFixed(1)} months`,description:`That is based on the expenses you recorded last month. Keep your activity up to date for a more useful estimate.`,icon:"shield",action:"See your goals"};}
-  if(i.local.unclassified+i.international.unclassified>0)return {kind:"invest" as const,title:"Get to know your investments",description:"Some investments are still generic. Choose the specific stocks or ETFs to understand your allocation and dividend estimates.",icon:"chart",action:"Explore investments"};
-  if(!data.transactions.length)return {kind:"transaction" as const,title:"See where your money goes",description:"Record income and expenses to understand your cash flow and how it supports your goals.",icon:"activity",action:"Record an activity"};
-  if(i.positionCount>0)return {kind:"invest" as const,title:"See your investment mix",description:"Explore what you own across asset types and currencies.",icon:"chart",action:"View investments"};
-  return {kind:"goals" as const,title:"Give your money a purpose",description:"A goal can help you understand how your current balances fit into the bigger picture.",icon:"target",action:"Review goals"};
+export function usefulInsight(data:DashboardData,hidden=false,today=todayInLagos()){
+  const t=summarize(data),s=data.settings,lastMonth=previousMonth(today),monthly=monthSummary(data,lastMonth);
+  const fmt=(n:number)=>money(displayValue(n,s),s.displayCurrency);
+  const pct=(n:number)=>Math.round(n*100);
+  if(data.holdings.some(h=>!rateFor(s,h.currency)))return {kind:"settings" as const,title:"Some balances need an exchange rate",description:"Your combined totals may be incomplete until every recorded currency has a reference rate.",icon:"info",action:"Review exchange rates",label:"Data check"};
+  if(!data.holdings.length&&!data.transactions.length)return {kind:"holding" as const,title:"Build your financial picture",description:"Add what you own or owe to unlock insights based on your own numbers.",icon:"wallet",action:"Add your first record",label:"Get started"};
+  if(hidden)return {kind:"money" as const,title:"Your financial insight is hidden",description:"Show your balances to see what your recorded finances reveal.",icon:"hidden",action:"Show insight",label:"Private view"};
+  if(t.debt>0&&t.debt>=t.assets)return {kind:"debt" as const,title:t.debt>t.assets?"Recorded debts exceed your assets":"Recorded debts equal your assets",description:`You have ${fmt(t.debt)} in recorded debt and ${fmt(t.assets)} in recorded assets. Review your obligations and their repayment terms.`,icon:"debt",action:"Review debts",label:"Your financial picture"};
+  if(monthly.income>0&&monthly.expense>0&&monthly.net<0)return {kind:"activity" as const,title:`You recorded ${fmt(-monthly.net)} more spending than income last month`,description:`Recorded income was ${fmt(monthly.income)} and expenses were ${fmt(monthly.expense)}. Check whether your records are complete and which expenses drove the gap.`,icon:"activity",action:"Review activity",label:"Cash flow"};
+  if(t.byCategory["Emergency fund"]>0&&monthly.expense>0){const months=t.byCategory["Emergency fund"]/monthly.expense;return {kind:"goals" as const,title:`Your recorded emergency fund covers ${months.toFixed(1)} months`,description:"Based on last month's recorded expenses, not a guarantee of future costs.",icon:"shield",action:"See your goals",label:"Financial resilience"};}
+  const goal=allGoals(data).filter(g=>g.target>0&&g.current!==null&&g.current<g.target&&g.current>=0).sort((a,b)=>b.current!/b.target-a.current!/a.target)[0];
+  if(goal&&goal.current!==null)return {kind:"goals" as const,title:`${pct(goal.current/goal.target)}% towards your ${goal.title.toLowerCase()} goal`,description:`${money(goal.target-goal.current,goal.currency)} remains to reach your chosen target.`,icon:"target",action:"Review your goals",label:"Goal progress"};
+  const liquid=data.holdings.filter(h=>h.category==="Cash"||h.category==="Savings"&&h.product?.type!=="locked-savings").reduce((n,h)=>n+convertToNaira(h.amountMinor,h.currency,s),0);
+  if(t.assets>0&&liquid<t.assets/5)return {kind:"money" as const,title:`${pct(liquid/t.assets)}% of your recorded assets are in cash or flexible savings`,description:`${fmt(liquid)} is recorded in these categories. Investments, property, locked savings and earmarked emergency funds are excluded; actual access may differ.`,icon:"wallet",action:"Review balances",label:"Access to your money"};
+  if(t.assets>0&&t.debt>0)return {kind:"debt" as const,title:`Debt equals ${pct(t.debt/t.assets)}% of your recorded assets`,description:`You have ${fmt(t.debt)} in recorded debt. Your asset values don't necessarily reflect cash available to repay it.`,icon:"debt",action:"Review debts",label:"Your obligations"};
+  const largest=[...t.allocation].sort((a,b)=>b.value-a.value)[0];
+  if(t.assets>0&&largest&&largest.value>0)return {kind:largest.category==="Investments"?"invest" as const:"money" as const,title:`${Math.round(largest.share)}% of your recorded assets are in ${largest.category.toLowerCase()}`,description:`${fmt(largest.value)} of your recorded assets are in this category. See how the rest of your wealth is distributed.`,icon:"chart",action:"Review allocation",label:"Asset allocation"};
+  if(monthly.income>0&&monthly.expense>0)return {kind:"activity" as const,title:`${fmt(monthly.net)} recorded net cash flow last month`,description:"Income minus expenses you've recorded. Check your entries for a complete picture.",icon:"activity",action:"Review activity",label:"Cash flow"};
+  return {kind:"holding" as const,title:"Complete your financial picture",description:"Add balances or debts to put your recorded activity in context.",icon:"wallet",action:"Add a record",label:"Get started"};
 }
 export function readScreenHash(hash:string):{page:Page;money:MoneyView;invest:InvestView}{
   if(hash==="#money-activity"||hash==="#activity")return {page:"money",money:"activity",invest:"portfolio"};
