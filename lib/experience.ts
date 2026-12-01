@@ -35,7 +35,7 @@ export function allGoals(data:DashboardData){
   return [
     {key:"savings",title:"Savings",description:"Build your savings",icon:"wallet",color:"savings",group:"money",market:null,currency:"NGN" as const,current:t.byCategory.Savings,target:s.savingsGoal},
     {key:"emergency",title:"Emergency fund",description:"Be ready for the unexpected",icon:"shield",color:"emergency",group:"money",market:null,currency:"NGN" as const,current:t.byCategory["Emergency fund"],target:s.emergencyGoal},
-    {key:"yearly",title:`${year} net-worth goal`,description:"Grow your overall wealth",icon:"target",color:"yearly",group:"money",market:null,currency:"NGN" as const,current:t.netWorth,target:s.yearlyGoal},
+    {key:"yearly",title:"Net worth",description:"Grow your overall wealth",icon:"target",color:"yearly",group:"money",market:null,currency:"NGN" as const,current:t.netWorth,target:s.yearlyGoal},
     {key:"localInvest",title:"Local portfolio",description:"Nigerian investment value",icon:"chart",color:"savings",group:"invest",market:"Nigeria",currency:"NGN" as const,current:i.local.value,target:s.localInvestmentGoal},
     {key:"localDividend",title:"Local dividend income",description:"Estimated annual dividends",icon:"income",color:"emergency",group:"invest",market:"Nigeria",currency:"NGN" as const,current:i.local.forecastCount?i.local.dividends:null,target:s.localDividendGoal},
     {key:"intlInvest",title:"International portfolio",description:"Overseas investment value",icon:"chart",color:"savings",group:"invest",market:"International",currency:"USD" as const,current:investmentGoalValue(i.international.value,"international",s),target:s.internationalInvestmentGoal},
