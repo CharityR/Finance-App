@@ -1,3 +1,4 @@
+import {PRODUCT_LABELS} from "./products";
 import {convertToNaira,monthSummary,progress,summarize,todayInLagos,transactionNaira,type Category,type DashboardData,type Holding,type Transaction} from "./finance";
 import {investmentGoalValue,investmentSummary} from "./investments";
 export type Page="home"|"money"|"invest"|"goals";
@@ -49,7 +50,7 @@ export function usefulInsight(data:DashboardData){
   if(t.byCategory["Emergency fund"]>0&&expenses>0){const months=t.byCategory["Emergency fund"]/expenses;return {kind:"goals" as const,title:`Your emergency fund covers ${months.toFixed(1)} months`,description:`That is based on the expenses you recorded last month. Keep your activity up to date for a more useful estimate.`,icon:"shield",action:"See your goals"};}
   if(i.local.unclassified+i.international.unclassified>0)return {kind:"invest" as const,title:"Get to know your investments",description:"Some investments are still generic. Choose the specific stocks or ETFs to understand your allocation and dividend estimates.",icon:"chart",action:"Explore investments"};
   if(!data.transactions.length)return {kind:"transaction" as const,title:"See where your money goes",description:"Record income and expenses to understand your cash flow and how it supports your goals.",icon:"activity",action:"Record an activity"};
-  if(i.positionCount>0)return {kind:"invest" as const,title:`${i.internationalShare}% of your investments are listed abroad`,description:"See how your investments are split between Nigeria and other markets.",icon:"chart",action:"See your investment mix"};
+  if(i.positionCount>0)return {kind:"invest" as const,title:"See your investment mix",description:"Explore what you own across asset types and currencies.",icon:"chart",action:"View investments"};
   return {kind:"goals" as const,title:"Give your money a purpose",description:"A goal can help you understand how your current balances fit into the bigger picture.",icon:"target",action:"Review goals"};
 }
 export function readScreenHash(hash:string):{page:Page;money:MoneyView;invest:InvestView}{
@@ -61,4 +62,4 @@ export function readScreenHash(hash:string):{page:Page;money:MoneyView;invest:In
   if(hash==="#goals")return {page:"goals",money:"balances",invest:"portfolio"};
   return {page:"home",money:"balances",invest:"portfolio"};
 }
-export const holdingCategoryLabel=(h:Holding)=>h.product?({"mutual-fund":"Mutual fund","money-market":"Money market fund",bond:"Bond","treasury-bill":"Treasury bill","locked-savings":"Locked savings"})[h.product.type]:h.category==="Debt"?"Amount owed":h.category;
+export const holdingCategoryLabel=(h:Holding)=>h.product?PRODUCT_LABELS[h.product.type]:h.category==="Debt"?"Amount owed":h.category;

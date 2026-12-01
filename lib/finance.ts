@@ -10,7 +10,7 @@ export type Category = typeof CATEGORIES[number];
 export type DisplayCurrency = "NGN" | "USD";
 export const DIVIDEND_FREQUENCIES=["monthly","quarterly","semiannual","annual"] as const;
 export type DividendFrequency=typeof DIVIDEND_FREQUENCIES[number];
-export const PRODUCT_TYPES=["mutual-fund","money-market","bond","treasury-bill","locked-savings"] as const;
+export const PRODUCT_TYPES=["mutual-fund","money-market","bond","treasury-bill","locked-savings","investment-property","personal-property","pension","private-business","commodities","digital-assets","other-investment","other-property"] as const;
 export type ProductType=typeof PRODUCT_TYPES[number];
 export type ProductDetails={type:ProductType;principalMinor:number;annualRateBps:number|null;startDate:string|null;maturityDate:string|null;faceValueMinor:number|null;frequency:DividendFrequency|null};
 export type Holding = {id:string; name:string; category:Category; currency:Currency; amountMinor:number; instrumentId:string|null; dividendYieldBps:number|null; unitsMicros?:number|null;averageCostMinor?:number|null;marketPriceMinor?:number|null;annualDividendPerUnitMinor?:number|null;dividendFrequency?:DividendFrequency|null;dividendSource?:"sample"|"finnhub"|"kobo"|null;dividendAsOf?:string|null;quoteSource?:"sample"|"finnhub"|"kobo"|"manual"|null;quoteAsOf?:string|null;product?:ProductDetails|null;note:string; updatedAt:string};
@@ -60,7 +60,7 @@ export const actionSchema = z.discriminatedUnion("kind", [
     if(face!== (p.faceValueMinor!==null))issue("Enter face value for bonds and Treasury bills only.");
     if(p.type==="treasury-bill"&&p.faceValueMinor!==null&&p.faceValueMinor<p.principalMinor)issue("Treasury bill face value must be at least the purchase amount.");
     if(rateNeeded&&p.annualRateBps===null)issue("Enter the annual interest or coupon rate.");
-    if((p.type==="mutual-fund"||p.type==="treasury-bill")&&p.annualRateBps!==null)issue("This product uses its current value and purchase or redemption amount rather than an assumed interest rate.");
+    if(!["bond","locked-savings","money-market"].includes(p.type)&&p.annualRateBps!==null)issue("This product uses its current value and purchase or redemption amount rather than an assumed interest rate.");
     if((p.type==="bond")!==(p.frequency!==null))issue("Choose a coupon payment frequency for bonds only.");
   }
   if (action.kind === "transaction.save") {
