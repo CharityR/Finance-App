@@ -16,7 +16,8 @@ export type ProductDetails={type:ProductType;principalMinor:number;annualRateBps
 export type Holding = {id:string; name:string; category:Category; currency:Currency; amountMinor:number; instrumentId:string|null; dividendYieldBps:number|null; unitsMicros?:number|null;averageCostMinor?:number|null;marketPriceMinor?:number|null;annualDividendPerUnitMinor?:number|null;dividendFrequency?:DividendFrequency|null;dividendSource?:"sample"|"finnhub"|"kobo"|null;dividendAsOf?:string|null;quoteSource?:"sample"|"finnhub"|"kobo"|"manual"|null;quoteAsOf?:string|null;product?:ProductDetails|null;note:string; updatedAt:string};
 export type Transaction = {id:string; name:string; type:"income"|"expense"; category:string; currency:Currency; amountMinor:number; date:string; rateMinor:number; note:string; updatedAt:string};
 export type Settings = {displayCurrency:DisplayCurrency; usdRate:number; gbpRate:number; eurRate:number; savingsGoal:number; emergencyGoal:number; yearlyGoal:number; localInvestmentGoal:number; internationalInvestmentGoal:number; localDividendGoal:number; internationalDividendGoal:number; ratesUpdatedAt:string|null;rateSource?:"frankfurter"|"manual";preferredName?:string};
-export type DashboardData = {settings:Settings; holdings:Holding[]; transactions:Transaction[]};
+export type WealthSnapshot = {date:string;capturedAt:string;assetsNaira:number;debtNaira:number;usdRate:number};
+export type DashboardData = {settings:Settings; holdings:Holding[]; transactions:Transaction[]; wealthHistory?:WealthSnapshot[]};
 export const DEFAULT_SETTINGS: Settings = {displayCurrency:"NGN", usdRate:0, gbpRate:0, eurRate:0, savingsGoal:0, emergencyGoal:0, yearlyGoal:0, localInvestmentGoal:0,internationalInvestmentGoal:0,localDividendGoal:0,internationalDividendGoal:0,ratesUpdatedAt:null};
 export const ASSET_COLORS: Record<Category,string> = {Investments:"#246c49",Savings:"#8ab266","Emergency fund":"#dda94b",Cash:"#6c90af","Other assets":"#a48acb",Debt:"#c67e58"};
 export const MAX_MINOR = 100_000_000_000; // Up to 1 billion units per NGN record.
@@ -40,6 +41,7 @@ export const actionSchema = z.discriminatedUnion("kind", [
   z.object({kind:z.literal("investment.autoSave"),id:uuid.optional(),instrumentId:z.string().max(40),unitsMicros:z.number().int().min(1).max(MAX_UNITS_MICROS),averageCostMinor:amountMinor.max(MAX_UNIT_PRICE_MINOR).min(1),manualPriceMinor:amountMinor.max(MAX_UNIT_PRICE_MINOR).min(1).nullable(),note}).strict(),
   z.object({kind:z.literal("product.save"),id:uuid.optional(),name,currency,amountMinor,product:z.object({type:z.enum(PRODUCT_TYPES),principalMinor:amountMinor.min(1),annualRateBps:z.number().int().min(0).max(100000).nullable(),startDate:date.nullable(),maturityDate:date.nullable(),faceValueMinor:amountMinor.min(1).nullable(),frequency:z.enum(DIVIDEND_FREQUENCIES).nullable()}).strict(),note}).strict(),
   z.object({kind:z.literal("quotes.refresh")}).strict(),
+  z.object({kind:z.literal("wealth.snapshot")}).strict(),
   z.object({kind:z.literal("beta.reset"),confirmation:z.literal("RESET")}).strict(),
   z.object({kind:z.literal("holding.delete"),id:uuid}).strict(),
   z.object({kind:z.literal("transaction.delete"),id:uuid}).strict(),

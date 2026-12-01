@@ -4,7 +4,7 @@ import type {MarketQuote} from "./quotes";
 import {PRODUCT_CATEGORY} from "./products";
 import {validatedFixtureAction} from "./fixtures";
 export class StoreError extends Error{constructor(message:string,readonly status=400){super(message)}}
-export const emptyDashboard=():DashboardData=>({settings:{...DEFAULT_SETTINGS},holdings:[],transactions:[]});
+export const emptyDashboard=():DashboardData=>({settings:{...DEFAULT_SETTINGS},holdings:[],transactions:[],wealthHistory:[]});
 function value(units:number,price:number,currency:string){const n=valueForUnits(units,price);if(n>(currency==="NGN"?MAX_MINOR:100_000_000))throw new StoreError("Investment exceeds the beta limit.");return n;}
 export function applyAction(previous:DashboardData,raw:unknown,quotes:Record<string,MarketQuote>={}):DashboardData{
  const a=validatedFixtureAction(raw);if(!a)throw new StoreError("Check your test entry.");
@@ -18,6 +18,7 @@ export function applyAction(previous:DashboardData,raw:unknown,quotes:Record<str
  };
  switch(a.kind){
  case "beta.reset":return emptyDashboard();
+ case "wealth.snapshot":if(!d.holdings.length)throw new StoreError("Add a balance before recording your net worth.");for(const h of d.holdings)checkRate(h.currency);break;
  case "holding.save":checkRate(a.currency);saveHolding(a.id,{name:a.name,category:a.category,currency:a.currency,amountMinor:a.amountMinor,note:a.note,instrumentId:a.instrumentId??null,dividendYieldBps:a.dividendYieldBps??null,updatedAt:now});break;
  case "product.save":checkRate(a.currency);saveHolding(a.id,{name:a.name,category:PRODUCT_CATEGORY(a.product.type),currency:a.currency,amountMinor:a.amountMinor,note:a.note,instrumentId:null,dividendYieldBps:null,product:a.product,updatedAt:now});break;
  case "investment.autoSave":case "investment.save":{
