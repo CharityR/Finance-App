@@ -52,7 +52,8 @@ export function validatedFixtureAction(raw:unknown):DashboardAction|null{
     case "investment.autoSave":return instrumentFor(a.instrumentId)&&a.note===TEST_NOTE?a:null;
     case "investment.trade":return instrumentFor(a.instrumentId)&&a.note===TEST_NOTE&&a.date<=todayInLagos()?a:null;
     case "investment.trade.undo":case "money.transfer.undo":return a;
-    case "money.transfer":return a.date<=todayInLagos()?a:null;
+    case "money.transfer":case "money.allocate":return a.date<=todayInLagos()?a:null;
+    case "cash.reconcile":return a;
     case "product.save":return a.note===TEST_NOTE&&/^[A-Za-z0-9][A-Za-z0-9 .&+-]{0,69}$/.test(a.name)?a:null;
     case "quotes.refresh":return a;
     case "wealth.snapshot":return a;

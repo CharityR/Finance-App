@@ -1,4 +1,4 @@
-import {MAX_MINOR,type DashboardData,type DashboardAction,type Holding} from "./finance";
+import {MAX_MINOR,type DashboardData,type DashboardAction,type Holding,type Currency} from "./finance";
 
 export function spendable(h:Holding){return ["Cash","Savings","Emergency fund"].includes(h.category)&&!h.product;}
 export function accountAdjust(data:DashboardData,id:string,delta:number,now:string,allowDebt=false){
@@ -22,4 +22,14 @@ export function undoMovement(data:DashboardData,id:string,now:string){
  accountAdjust(data,row.toId,row.kind==="repayment"?row.toMinor:-row.toMinor,now,row.kind==="repayment");
  accountAdjust(data,row.fromId,row.fromMinor,now);
  data.moneyMovements=data.moneyMovements!.filter(r=>r.id!==id);
+}
+
+export function defaultBalance(data:DashboardData,currency:Currency,category:"Cash"|"Savings",now:string){
+ const name=category==="Cash"?"Available cash":"Savings";
+ const rows=data.holdings.filter(h=>h.category===category&&h.currency===currency&&!h.product);
+ const existing=rows.find(h=>h.name===name)??(rows.length===1?rows[0]:undefined);
+ if(existing)return existing;
+ if(data.holdings.length>=200)throw new Error("Balance limit reached.");
+ const h:Holding={id:crypto.randomUUID(),name,category,currency,amountMinor:0,instrumentId:null,dividendYieldBps:null,note:"Fictional test record",updatedAt:now};
+ data.holdings.unshift(h);return h;
 }
