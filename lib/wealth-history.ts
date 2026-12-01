@@ -6,8 +6,8 @@ export function captureWealth(data:DashboardData,now=new Date(),day=todayInLagos
  if(data.holdings.some(h=>!rateFor(data.settings,h.currency)))return data;
  const history=data.wealthHistory??[];
  if(!data.holdings.length&&!history.length)return data;
- const {assets,debt}=summarize(data);
- const point:WealthSnapshot={date:day,capturedAt:now.toISOString(),assetsNaira:assets,debtNaira:debt,usdRate:data.settings.usdRate};
+ const {assets,debt,byCategory}=summarize(data);
+ const point:WealthSnapshot={date:day,capturedAt:now.toISOString(),assetsNaira:assets,debtNaira:debt,usdRate:data.settings.usdRate,savingsNaira:byCategory.Savings+byCategory["Emergency fund"]};
  return {...data,wealthHistory:[...history.filter(p=>p.date!==day),point].sort((a,b)=>a.date.localeCompare(b.date)).slice(-1827)};
 }
 export function historyValue(point:WealthSnapshot,currency:DisplayCurrency):number|null{

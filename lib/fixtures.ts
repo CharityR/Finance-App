@@ -50,6 +50,8 @@ export function validatedFixtureAction(raw:unknown):DashboardAction|null{
     case "holding.save":return HOLDING_FIXTURES.some(f=>f.name===a.name&&f.category===a.category&&f.currency===a.currency&&(f.instrumentId??null)===(a.instrumentId??null))&&a.note===TEST_NOTE&&(a.dividendYieldBps==null||DIVIDEND_YIELDS_BPS.includes(a.dividendYieldBps))?a:null;
     case "investment.save":return null;
     case "investment.autoSave":return instrumentFor(a.instrumentId)&&a.note===TEST_NOTE?a:null;
+    case "investment.trade":return instrumentFor(a.instrumentId)&&a.note===TEST_NOTE&&a.date<=todayInLagos()?a:null;
+    case "investment.trade.undo":return a;
     case "product.save":return a.note===TEST_NOTE&&/^[A-Za-z0-9][A-Za-z0-9 .&+-]{0,69}$/.test(a.name)?a:null;
     case "quotes.refresh":return a;
     case "wealth.snapshot":return a;

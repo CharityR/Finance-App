@@ -3,12 +3,14 @@ import {instrumentFor,instrumentLabel,isCustomId} from "./investments";
 import type {MarketQuote} from "./quotes";
 import {PRODUCT_CATEGORY} from "./products";
 import {validatedFixtureAction} from "./fixtures";
+import {tradeUpdate,undoTrade} from "./trades";
 export class StoreError extends Error{constructor(message:string,readonly status=400){super(message)}}
 export const emptyDashboard=():DashboardData=>({settings:{...DEFAULT_SETTINGS},holdings:[],transactions:[],wealthHistory:[]});
 function value(units:number,price:number,currency:string){const n=valueForUnits(units,price);if(n>(currency==="NGN"?MAX_MINOR:100_000_000))throw new StoreError("Investment exceeds the beta limit.");return n;}
 export function applyAction(previous:DashboardData,raw:unknown,quotes:Record<string,MarketQuote>={}):DashboardData{
  const a=validatedFixtureAction(raw);if(!a)throw new StoreError("Check your test entry.");
  const d=structuredClone(previous),now=new Date().toISOString();
+ if((a.kind==="holding.delete"||a.kind==="holding.save"||a.kind==="product.save")&&a.id&&d.investmentTrades?.some(t=>t.holdingId===a.id))throw new StoreError("This holding has transaction history. Preserve the record and use investment transactions instead.");
  const checkRate=(c:Holding["currency"])=>{if(!rateFor(d.settings,c))throw new StoreError("Set the exchange rate in Account settings first.");};
  const saveHolding=(id:string|undefined,values:Omit<Holding,"id">)=>{
   const index=id?d.holdings.findIndex(h=>h.id===id):-1;
@@ -17,6 +19,8 @@ export function applyAction(previous:DashboardData,raw:unknown,quotes:Record<str
   const h={id:id??crypto.randomUUID(),...values};if(index<0)d.holdings.unshift(h);else d.holdings[index]=h;
  };
  switch(a.kind){
+ case "investment.trade":try{return tradeUpdate(d,a,now);}catch(e){throw new StoreError(e instanceof Error?e.message:"Could not record transaction.");}
+ case "investment.trade.undo":try{return undoTrade(d,a.id,now);}catch(e){throw new StoreError(e instanceof Error?e.message:"Could not undo transaction.");}
  case "beta.reset":return emptyDashboard();
  case "wealth.checkin":case "wealth.snapshot":if(!d.holdings.length)throw new StoreError("Add a balance before recording your net worth.");for(const h of d.holdings)checkRate(h.currency);break;
  case "holding.save":checkRate(a.currency);saveHolding(a.id,{name:a.name,category:a.category,currency:a.currency,amountMinor:a.amountMinor,note:a.note,instrumentId:a.instrumentId??null,dividendYieldBps:a.dividendYieldBps??null,updatedAt:now});break;
@@ -24,10 +28,12 @@ export function applyAction(previous:DashboardData,raw:unknown,quotes:Record<str
  case "investment.autoSave":case "investment.save":{
   const i=instrumentFor(a.instrumentId);if(!i)throw new StoreError("Choose a supported investment.");checkRate(i.currency);
   if(d.holdings.some(h=>h.instrumentId===i.id&&h.id!==a.id))throw new StoreError("This investment is already in your portfolio. Update it instead.",409);
+  const tracked=d.holdings.find(h=>h.id===a.id);
+  if(tracked&&d.investmentTrades?.some(t=>t.holdingId===tracked.id)&&(a.unitsMicros!==tracked.unitsMicros||a.averageCostMinor!==tracked.averageCostMinor||a.instrumentId!==tracked.instrumentId))throw new StoreError("Use investment transactions to change units or cost for this holding.");
   const q=a.kind==="investment.autoSave"&&a.manualPriceMinor?{priceMinor:a.manualPriceMinor,source:"manual" as const,asOf:now,dividend:null}:quotes[i.id];
   if(!q||q.source==="sample")throw new StoreError("Market price unavailable. Enter a published price manually.",503);
   value(a.unitsMicros,a.averageCostMinor,i.currency);
-  saveHolding(a.id,{name:instrumentLabel(i),category:"Investments",currency:i.currency,amountMinor:value(a.unitsMicros,q.priceMinor,i.currency),instrumentId:i.id,dividendYieldBps:null,unitsMicros:a.unitsMicros,averageCostMinor:a.averageCostMinor,marketPriceMinor:q.priceMinor,quoteSource:q.source,quoteAsOf:q.asOf,annualDividendPerUnitMinor:a.kind==="investment.save"?a.annualDividendPerUnitMinor:q.dividend?.annualMinor??null,dividendFrequency:a.kind==="investment.save"?a.dividendFrequency:q.dividend?.frequency??null,dividendSource:q.dividend?.source??null,dividendAsOf:q.dividend?.asOf??null,note:a.note,updatedAt:now});break;
+  saveHolding(a.id,{name:instrumentLabel(i),category:"Investments",currency:i.currency,amountMinor:value(a.unitsMicros,q.priceMinor,i.currency),instrumentId:i.id,dividendYieldBps:null,unitsMicros:a.unitsMicros,averageCostMinor:a.averageCostMinor,costBasisMinor:tracked?.costBasisMinor,marketPriceMinor:q.priceMinor,quoteSource:q.source,quoteAsOf:q.asOf,annualDividendPerUnitMinor:a.kind==="investment.save"?a.annualDividendPerUnitMinor:q.dividend?.annualMinor??null,dividendFrequency:a.kind==="investment.save"?a.dividendFrequency:q.dividend?.frequency??null,dividendSource:q.dividend?.source??null,dividendAsOf:q.dividend?.asOf??null,note:a.note,updatedAt:now});break;
  }
  case "quotes.refresh":d.holdings=d.holdings.map(h=>{if(!h.instrumentId||h.unitsMicros==null||isCustomId(h.instrumentId))return h;const q=quotes[h.instrumentId];if(!q||q.source==="sample")return h;return {...h,amountMinor:value(h.unitsMicros,q.priceMinor,h.currency),marketPriceMinor:q.priceMinor,quoteSource:q.source,quoteAsOf:q.asOf,annualDividendPerUnitMinor:q.dividend?.annualMinor??null,dividendFrequency:q.dividend?.frequency??null,dividendSource:q.dividend?.source??null,dividendAsOf:q.dividend?.asOf??null,updatedAt:now};});break;
  case "holding.delete":if(!d.holdings.some(h=>h.id===a.id))throw new StoreError("Holding not found.",404);d.holdings=d.holdings.filter(h=>h.id!==a.id);break;

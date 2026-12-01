@@ -20,8 +20,8 @@ export function filterBalances(data:DashboardData,scope:BalanceScope,category:As
   const total=rows.reduce((n,h)=>n+convertToNaira(h.amountMinor,h.currency,data.settings)*(scope==="everything"&&h.category==="Debt"?-1:1),0);
   return {rows,total,label:scope==="everything"?"Net value":scope==="debts"?"Total amount owed":category==="all"?"Total assets":`Total ${category.toLowerCase()}`};
 }
-export function dividendReceipts(data:DashboardData,year=todayInLagos().slice(0,4)){
-  const rows=data.transactions.filter(t=>t.date.startsWith(`${year}-`)&&isDividendReceipt(t)).sort((a,b)=>b.date.localeCompare(a.date));
+export function dividendReceipts(data:DashboardData,year:string|null=todayInLagos().slice(0,4)){
+  const rows=data.transactions.filter(t=>(!year||t.date.startsWith(`${year}-`))&&isDividendReceipt(t)).sort((a,b)=>b.date.localeCompare(a.date));
   const local=rows.filter(t=>t.name===DIVIDEND_LOCAL).reduce((n,t)=>n+transactionNaira(t),0);
   const international=rows.filter(t=>t.name===DIVIDEND_INTERNATIONAL).reduce((n,t)=>n+transactionNaira(t),0);
   return {rows,local,international,total:local+international};
