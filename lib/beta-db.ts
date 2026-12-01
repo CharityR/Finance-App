@@ -1,6 +1,6 @@
 import type {SupabaseClient} from "@supabase/supabase-js";
 import {emptyDashboard,applyAction,StoreError} from "./state";
-import type {DashboardData} from "./finance";
+import {todayInLagos,type DashboardData} from "./finance";
 import {referenceRates} from "./fx";
 import {getMarketQuote} from "./market-provider";
 import {validatedFixtureAction} from "./fixtures";
@@ -15,6 +15,7 @@ export async function readBeta(client:SupabaseClient,id:string){
 export async function saveBeta(client:SupabaseClient,id:string,action:unknown){
  const current=await readBeta(client,id),parsed=validatedFixtureAction(action),quotes:Record<string,MarketQuote>={};
  if(!parsed)throw new StoreError("Check your test entry.");
+ if(parsed.kind==="wealth.checkin"&&(!current.payload.holdings.length||current.payload.wealthHistory?.at(-1)?.date===todayInLagos()))return current.payload;
  if(parsed.kind==="investment.autoSave"&&parsed.manualPriceMinor===null){
    try{quotes[parsed.instrumentId]=await getMarketQuote(parsed.instrumentId);}catch{throw new StoreError("Market price unavailable. Enter a published price manually.",503);}
  }

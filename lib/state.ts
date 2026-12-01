@@ -18,7 +18,7 @@ export function applyAction(previous:DashboardData,raw:unknown,quotes:Record<str
  };
  switch(a.kind){
  case "beta.reset":return emptyDashboard();
- case "wealth.snapshot":if(!d.holdings.length)throw new StoreError("Add a balance before recording your net worth.");for(const h of d.holdings)checkRate(h.currency);break;
+ case "wealth.checkin":case "wealth.snapshot":if(!d.holdings.length)throw new StoreError("Add a balance before recording your net worth.");for(const h of d.holdings)checkRate(h.currency);break;
  case "holding.save":checkRate(a.currency);saveHolding(a.id,{name:a.name,category:a.category,currency:a.currency,amountMinor:a.amountMinor,note:a.note,instrumentId:a.instrumentId??null,dividendYieldBps:a.dividendYieldBps??null,updatedAt:now});break;
  case "product.save":checkRate(a.currency);saveHolding(a.id,{name:a.name,category:PRODUCT_CATEGORY(a.product.type),currency:a.currency,amountMinor:a.amountMinor,note:a.note,instrumentId:null,dividendYieldBps:null,product:a.product,updatedAt:now});break;
  case "investment.autoSave":case "investment.save":{

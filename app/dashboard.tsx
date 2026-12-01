@@ -26,6 +26,20 @@ export default function Dashboard({initialData,displayName:initialName,signOutPa
   const [preferredName,setPreferredName]=useState(s.preferredName??"");
   const [theme,setTheme]=useState<Theme>("system");
   useEffect(()=>{try{if(!localStorage.getItem("kovault-beta-guide-v1"))setModal({kind:"beta-guide"});}catch{}},[]);
+  useEffect(()=>{
+    if(!initialData.holdings.length||initialData.wealthHistory?.at(-1)?.date===todayInLagos())return;
+    let active=true;
+    const controller=new AbortController();
+    const timer=setTimeout(async()=>{
+      if(busyRef.current)return;
+      busyRef.current=true;setPending(true);
+      try{
+        const response=await fetch("/api/dashboard",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify({kind:"wealth.checkin"}),signal:controller.signal});
+        if(response.ok&&active){const result=await response.json() as DashboardData;setData(previous=>previous===initialData?result:previous);}
+      }catch{}finally{busyRef.current=false;if(active)setPending(false);}
+    },300);
+    return()=>{active=false;clearTimeout(timer);controller.abort();};
+  },[initialData]);
   useEffect(()=>{try{const stored=localStorage.getItem("kovault-appearance");if(stored==="light"||stored==="dark"||stored==="system")setTheme(stored);}catch{}},[]);
   useEffect(()=>{const media=window.matchMedia("(prefers-color-scheme: dark)");const apply=()=>{document.documentElement.dataset.theme=theme==="system"?(media.matches?"dark":"light"):theme;};apply();media.addEventListener("change",apply);return()=>media.removeEventListener("change",apply)},[theme]);
   const changeTheme=(value:Theme)=>{setTheme(value);try{localStorage.setItem("kovault-appearance",value)}catch{}};

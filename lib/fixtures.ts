@@ -53,6 +53,7 @@ export function validatedFixtureAction(raw:unknown):DashboardAction|null{
     case "product.save":return a.note===TEST_NOTE&&/^[A-Za-z0-9][A-Za-z0-9 .&+-]{0,69}$/.test(a.name)?a:null;
     case "quotes.refresh":return a;
     case "wealth.snapshot":return a;
+    case "wealth.checkin":return a;
     case "beta.reset":return a;
     case "transaction.save":return a.rateMinor>0&&/^[A-Za-z0-9][A-Za-z0-9 .&+-]{0,69}$/.test(a.name)&&a.date<=todayInLagos()&&a.note===TEST_NOTE?a:null;
     case "settings.save":return a;

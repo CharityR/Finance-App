@@ -44,6 +44,7 @@ export const actionSchema = z.discriminatedUnion("kind", [
   z.object({kind:z.literal("product.save"),id:uuid.optional(),name,currency,amountMinor,product:z.object({type:z.enum(PRODUCT_TYPES),principalMinor:amountMinor.min(1),annualRateBps:z.number().int().min(0).max(100000).nullable(),startDate:date.nullable(),maturityDate:date.nullable(),faceValueMinor:amountMinor.min(1).nullable(),frequency:z.enum(DIVIDEND_FREQUENCIES).nullable()}).strict(),note}).strict(),
   z.object({kind:z.literal("quotes.refresh")}).strict(),
   z.object({kind:z.literal("wealth.snapshot")}).strict(),
+  z.object({kind:z.literal("wealth.checkin")}).strict(),
   z.object({kind:z.literal("beta.reset"),confirmation:z.literal("RESET")}).strict(),
   z.object({kind:z.literal("holding.delete"),id:uuid}).strict(),
   z.object({kind:z.literal("transaction.delete"),id:uuid}).strict(),
