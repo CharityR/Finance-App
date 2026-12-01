@@ -1,5 +1,5 @@
 "use client";
-import {useEffect,useRef,useState} from "react";
+import {useCallback,useEffect,useRef,useState} from "react";
 import {convertToNaira,csvCell,todayInLagos,transactionNaira,money,type DashboardData,type DisplayCurrency} from "../lib/finance";
 import {annualDividend,instrumentFor} from "../lib/investments";
 import {positionPerformance,unitsLabel} from "../lib/quotes";
@@ -19,6 +19,8 @@ type Theme="light"|"dark"|"system";
 
 export default function Dashboard({initialData,displayName:initialName,signOutPath,marketDataEnabled=false}:{initialData:DashboardData;displayName:string;signOutPath:string;marketDataEnabled?:boolean}){
   const [data,setData]=useState(initialData),[modal,setModal]=useState<Modal|null>(null),[pending,setPending]=useState(false),[error,setError]=useState(""),[toast,setToast]=useState(""),[hidden,setHidden]=useState(false),[page,setPage]=useState<Page>("home"),[moneyView,setMoneyView]=useState<MoneyView>("balances"),[investView,setInvestView]=useState<InvestView>("portfolio"),[scope,setScope]=useState<BalanceScope>("everything"),[category,setCategory]=useState<AssetCategory>("all");
+  const [modalHistory,setModalHistory]=useState<Modal[]>([]),[stepBack,setStepBack]=useState<(()=>void)|null>(null);
+  const registerStepBack=useCallback((action:(()=>void)|null)=>setStepBack(()=>action),[]);
   const busyRef=useRef(false),dialogRef=useRef<HTMLDialogElement>(null),toastRef=useRef<ReturnType<typeof setTimeout>|null>(null),s=data.settings;
   const displayName=s.preferredName||initialName;
   const [preferredName,setPreferredName]=useState(s.preferredName??"");
@@ -28,8 +30,10 @@ export default function Dashboard({initialData,displayName:initialName,signOutPa
   useEffect(()=>{const media=window.matchMedia("(prefers-color-scheme: dark)");const apply=()=>{document.documentElement.dataset.theme=theme==="system"?(media.matches?"dark":"light"):theme;};apply();media.addEventListener("change",apply);return()=>media.removeEventListener("change",apply)},[theme]);
   const changeTheme=(value:Theme)=>{setTheme(value);try{localStorage.setItem("kovault-appearance",value)}catch{}};
   const announce=(message:string)=>{setToast(message);if(toastRef.current)clearTimeout(toastRef.current);toastRef.current=setTimeout(()=>setToast(""),3400);};
-  const open=(next:Modal)=>{setError("");setModal(next);};
-  const close=()=>{if(!busyRef.current){setModal(null);setError("");}};
+  const open=(next:Modal)=>{setError("");setStepBack(null);if(modal)setModalHistory(h=>[...h,modal]);else setModalHistory([]);setModal(next);};
+  const canReturnToAdd=modal?.kind==="holding"&&!modal.item;
+  const goBack=()=>{if(busyRef.current)return;setError("");if(stepBack){stepBack();return;}const previous=modalHistory.at(-1);if(previous){setStepBack(null);setModal(previous);setModalHistory(h=>h.slice(0,-1));}else if(canReturnToAdd){setStepBack(null);setModal({kind:"quick-add"});}};
+  const close=()=>{if(!busyRef.current){setModal(null);setModalHistory([]);setStepBack(null);setError("");}};
   useEffect(()=>{const el=dialogRef.current;if(modal&&el&&!el.open)el.showModal();else if(!modal&&el?.open)el.close();},[modal]);
   useEffect(()=>{
     const sync=()=>{const next=readScreenHash(window.location.hash);setPage(next.page);setMoneyView(next.money);setInvestView(next.invest);};
@@ -39,7 +43,7 @@ export default function Dashboard({initialData,displayName:initialName,signOutPa
   useEffect(()=>()=>{if(toastRef.current)clearTimeout(toastRef.current)},[]);
   const send:Send=async(action,message)=>{
     if(busyRef.current)return false;busyRef.current=true;setPending(true);setError("");
-    try{const response=await fetch("/api/dashboard",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(action)});const result=await response.json() as DashboardData&{error?:string};if(!response.ok)throw new Error(result.error||"Could not save right now.");setData(result);setModal(null);announce(message);return true;}
+    try{const response=await fetch("/api/dashboard",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"same-origin",body:JSON.stringify(action)});const result=await response.json() as DashboardData&{error?:string};if(!response.ok)throw new Error(result.error||"Could not save right now.");setData(result);setModal(null);setModalHistory([]);setStepBack(null);announce(message);return true;}
     catch(e){const msg=e instanceof Error?e.message:"Could not save right now.";setError(msg);announce(msg);return false;}
     finally{busyRef.current=false;setPending(false);}
   };
@@ -71,8 +75,8 @@ export default function Dashboard({initialData,displayName:initialName,signOutPa
       <footer className="experience-footer"><span>KoVault Financial · Private beta</span><span>Know your money. Grow with confidence.</span><button className="link-button" onClick={()=>open({kind:"beta-guide"})}>Testing guide</button><button className="link-button" onClick={()=>open({kind:"feedback"})}>Give feedback</button><button className="link-button" onClick={()=>open({kind:"account"})}>Account & settings</button></footer>
     </main>
     <nav className="mobile-nav experience-mobile" style={{gridTemplateColumns:"repeat(3,minmax(0,1fr))"}} aria-label="Main navigation">{navItems.map(n=><button key={n.id} className={(page===n.id||(n.id==="money"&&page==="invest"))?"active":""} aria-current={(page===n.id||(n.id==="money"&&page==="invest"))?"page":undefined} aria-label={n.name} onClick={()=>navigate(n.id)}><span className="mobile-nav-icon"><Icon name={n.icon}/></span><span>{n.name}</span></button>)}</nav>
-    <dialog ref={dialogRef} className={`dialog${modal?.kind==="quick-add"||modal?.kind==="account"?" action-dialog":""}`} aria-label={modalTitle} onCancel={e=>{e.preventDefault();close()}} onClose={()=>{if(modal&&!busyRef.current)setModal(null)}}>{modal&&<><div className="dialog-header"><div><span className="eyebrow">{modal.kind==="account"||modal.kind==="settings"?"Your preferences":"Your money, made simple"}</span><h2>{modalTitle}</h2></div><button type="button" className="icon-btn" aria-label="Close dialog" onClick={close} disabled={pending}><Icon name="close"/></button></div>{error&&<div className="form-error" role="alert">{error}</div>}
-      {modal.kind==="holding"&&<HoldingForm key={`holding-${modal.item?.id??modal.product??modal.category??modal.investment??"new"}`} item={modal.item} investment={modal.investment} category={modal.category} product={modal.product} marketDataEnabled={marketDataEnabled} holdings={data.holdings} onExisting={items=>open(items.length===1?{kind:"holding",item:items[0],investment:true}:{kind:"holding-group",items})} {...formProps}/>}
+    <dialog ref={dialogRef} className={`dialog${modal?.kind==="quick-add"||modal?.kind==="account"?" action-dialog":""}`} aria-label={modalTitle} onCancel={e=>{e.preventDefault();close()}} onClose={()=>{if(modal&&!busyRef.current){setModal(null);setModalHistory([]);setStepBack(null);}}}>{modal&&<><div className="dialog-header">{(stepBack||modalHistory.length>0||canReturnToAdd)&&<button type="button" className="icon-btn dialog-back" aria-label="Go back" title="Go back" onClick={goBack} disabled={pending}><Icon name="back"/></button>}<div className="dialog-title"><span className="eyebrow">{modal.kind==="account"||modal.kind==="settings"?"Your preferences":"Your money, made simple"}</span><h2>{modalTitle}</h2></div><button type="button" className="icon-btn" aria-label="Close dialog" onClick={close} disabled={pending}><Icon name="close"/></button></div>{error&&<div className="form-error" role="alert">{error}</div>}
+      {modal.kind==="holding"&&<HoldingForm key={`holding-${modal.item?.id??modal.product??modal.category??modal.investment??"new"}`} item={modal.item} investment={modal.investment} category={modal.category} product={modal.product} marketDataEnabled={marketDataEnabled} holdings={data.holdings} registerBack={registerStepBack} onExisting={items=>open(items.length===1?{kind:"holding",item:items[0],investment:true}:{kind:"holding-group",items})} {...formProps}/>}
       {modal.kind==="holding-group"&&<div className="form-body"><p className="form-description">These records belong to the same investment. Their values are combined in your portfolio. Select a record to edit or remove it.</p>{modal.items.map((h,i)=><button type="button" className="action-choice" key={h.id} onClick={()=>open({kind:"holding",item:h,investment:true})}><span className="action-choice-icon"><Icon name="chart"/></span><span><strong>Holding {i+1} · {h.name.replace(/^Example /,"")}</strong><small>{hidden?"••••••":money(h.amountMinor,h.currency,true)}{h.unitsMicros!=null&&!hidden?" · "+unitsLabel(h.unitsMicros)+" units":""}</small></span><Icon name="edit"/></button>)}<Button variant="secondary" onClick={close}>Close</Button></div>}
       {modal.kind==="transaction"&&<TransactionForm key={`transaction-${modal.item?.id??modal.dividend??"new"}`} item={modal.item} dividend={modal.dividend} {...formProps}/>}
       {modal.kind==="goals"&&<GoalsForm {...formProps}/>} {modal.kind==="investment-goals"&&<InvestmentGoalsForm {...formProps}/>} {modal.kind==="settings"&&<SettingsForm {...formProps}/>}
