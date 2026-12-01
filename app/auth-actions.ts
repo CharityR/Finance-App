@@ -2,6 +2,7 @@
 import {supabase,betaUser} from "../lib/supabase";
 import {redirect} from "next/navigation";
 import {cookies} from "next/headers";
+import {INVITE_COOKIE,validInvitation} from "../lib/beta-invitation";
 export async function login(form:FormData){
  (await cookies()).delete("kovault-recovery");
  const email=String(form.get("email")??"").trim().toLowerCase(),password=String(form.get("password")??"");
@@ -17,7 +18,7 @@ export async function login(form:FormData){
 export async function register(form:FormData){
  (await cookies()).delete("kovault-recovery");
  const email=String(form.get("email")??"").trim().toLowerCase(),password=String(form.get("password")??"");
- if(!(process.env.KOVAULT_BETA_EMAILS??"").split(",").map(v=>v.trim().toLowerCase()).includes(email))redirect("/?mode=register&message=Use+the+email+address+you+were+invited+with.");
+ if(!(process.env.KOVAULT_BETA_EMAILS??"").split(",").map(v=>v.trim().toLowerCase()).includes(email)&&!validInvitation((await cookies()).get(INVITE_COOKIE)?.value))redirect("/?mode=register&message=Open+your+beta+invitation+link+to+register.");
  if(password.length<12)redirect("/?mode=register&message=Choose+a+password+with+at+least+12+characters.");
  const client=await supabase();
  const origin=process.env.KOVAULT_APP_URL;
@@ -34,15 +35,15 @@ export async function register(form:FormData){
 export async function logout(){const client=await supabase();await client.auth.signOut();redirect("/");}
 export async function requestPasswordReset(form:FormData){
  const email=String(form.get("email")??"").trim().toLowerCase();
- const allowed=(process.env.KOVAULT_BETA_EMAILS??"").split(",").map(v=>v.trim().toLowerCase());
+ 
  const origin=process.env.KOVAULT_APP_URL;
- if(origin&&allowed.includes(email)){
+ if(origin&&email){
    const client=await supabase();
    const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:origin+"/auth/callback"});
-   if(error)redirect("/forgot-password?message=Could+not+send+the+reset+email.+Please+try+again+later.");
+   if(error?.status===429)redirect("/forgot-password?message=Too+many+requests.+Please+try+again+later.");
    (await cookies()).set("kovault-recovery","1",{httpOnly:true,secure:true,sameSite:"lax",path:"/",maxAge:3600});
  }
- redirect("/forgot-password?message=If+your+invited+account+exists,+check+your+email+for+a+reset+link.+Open+it+in+this+browser.");
+ redirect("/forgot-password?message=If+your+account+exists,+check+your+email+for+a+reset+link.+Open+it+in+this+browser.");
 }
 export async function updatePassword(form:FormData){
  const {client,user}=await betaUser();

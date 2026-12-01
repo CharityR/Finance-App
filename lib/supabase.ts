@@ -1,5 +1,6 @@
 import {createServerClient} from "@supabase/ssr";
 import {cookies} from "next/headers";
+import {INVITE_COOKIE,validInvitation} from "./beta-invitation";
 export async function supabase(){
  const jar=await cookies();
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -11,6 +12,7 @@ export async function betaUser(){
  const {data:{user}}=await client.auth.getUser();
  if(!user?.email||!user.email_confirmed_at)return {client,user:null,hasSession:!!user};
  const {data,error}=await client.from("kovault_beta_invites").select("email").eq("email",user.email.toLowerCase()).maybeSingle();
- if(error||!data)return {client,user:null,hasSession:true};
+ if(error)return {client,user:null,hasSession:true};
+ if(!data){const token=(await cookies()).get(INVITE_COOKIE)?.value;if(!validInvitation(token))return {client,user:null,hasSession:true};const redeemed=await client.rpc("kovault_redeem_beta_invitation",{invitation:token});if(redeemed.error||redeemed.data!==true)return {client,user:null,hasSession:true};}
  return {client,user,hasSession:true};
 }
