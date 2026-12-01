@@ -9,8 +9,8 @@ export async function supabase(){
 export async function betaUser(){
  const client=await supabase();
  const {data:{user}}=await client.auth.getUser();
- if(!user?.email||!user.email_confirmed_at)return {client,user:null};
+ if(!user?.email||!user.email_confirmed_at)return {client,user:null,hasSession:!!user};
  const {data,error}=await client.from("kovault_beta_invites").select("email").eq("email",user.email.toLowerCase()).maybeSingle();
- if(error||!data)return {client,user:null};
- return {client,user};
+ if(error||!data)return {client,user:null,hasSession:true};
+ return {client,user,hasSession:true};
 }
