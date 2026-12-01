@@ -1,10 +1,18 @@
-.signin-capabilities{width:100%;max-width:490px;min-width:0;box-sizing:border-box;padding:clamp(24px,3.5vw,42px);border-radius:28px;background:linear-gradient(145deg,#103e2a,#1c6041);color:#f8fff9;box-shadow:0 18px 45px #193d2924;display:grid;gap:16px;overflow:hidden}
-.signin-capabilities-kicker{color:#c9ec92;font-size:.71rem;font-weight:700;letter-spacing:.13em}
-.signin-capabilities h2{font-size:clamp(1.7rem,2.6vw,2.3rem);letter-spacing:-.04em;line-height:1.12;margin:0 0 7px;color:inherit}
-.signin-feature{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;padding:13px;border:1px solid #ffffff26;border-radius:14px;background:#ffffff0c}
-.signin-feature-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#c9ec92;color:#123e2b}
-.signin-feature-icon svg{width:23px;height:23px}
-.signin-feature h3{font-size:1rem;font-weight:700;margin:0 0 3px;color:inherit}
-.signin-feature p{font-size:.83rem;line-height:1.4;margin:0;color:#d6e6db}
-.signin-feature-footer{display:flex;align-items:center;gap:8px;color:#d6e6db;font-size:.76rem;padding-top:5px}
-.signin-feature-footer svg{width:16px;height:16px;color:#c9ec92;flex-shrink:0}
+.signin-preview{width:100%;max-width:480px;min-width:0;box-sizing:border-box;padding:20px;display:grid;gap:12px;border-radius:26px;background:#f8faf6;border:1px solid #dbe6d9;box-shadow:0 22px 55px #193d2926;color:#183629;overflow:hidden}
+.signin-preview-top{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.signin-preview-top .brand{transform:scale(.8);transform-origin:left center;margin-bottom:-4px}
+.preview-caption{display:block;margin-top:3px;color:#6b8171;font-size:.71rem}
+.preview-badge{padding:5px 9px;border:1px solid #c9dec2;background:#e8f1e4;border-radius:99px;color:#30603a;font-size:.66rem;font-weight:700;white-space:nowrap}
+.preview-net{padding:18px;border-radius:16px;background:linear-gradient(130deg,#103e2a,#1e6141);color:#fff;display:grid;gap:11px}
+.preview-net-heading{display:flex;justify-content:space-between;align-items:center;color:#c8e5ce;font-size:.73rem;font-weight:600}
+.preview-net-heading span:last-child{padding:4px 7px;border:1px solid #ffffff47;border-radius:6px;font-size:.65rem}
+.preview-net>strong{font-size:clamp(1.5rem,3vw,2.35rem);line-height:1.05;letter-spacing:-.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.preview-net-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border-top:1px solid #ffffff30;padding-top:11px;gap:8px}
+.preview-net-stats>div{display:grid;gap:4px;min-width:0}.preview-net-stats span{font-size:.67rem;color:#c8e5ce}.preview-net-stats b{font-size:.9rem;overflow-wrap:anywhere}
+.preview-chart,.preview-allocation{padding:14px;border:1px solid #dde7da;border-radius:14px;background:#fff;min-width:0}
+.preview-section-heading{display:flex;justify-content:space-between;align-items:center;gap:6px}.preview-section-heading h3{font-size:.9rem;line-height:1.15;margin:0;color:#19392a}.preview-section-heading>span{font-size:.65rem;color:#6b8171;white-space:nowrap}
+.preview-change{font-size:.85rem;color:#287749;font-weight:750;margin-top:8px}
+.preview-chart svg{display:block;width:100%;height:100px;margin-top:6px;overflow:visible}.preview-chart-axis{display:flex;justify-content:space-between;font-size:.60rem;color:#6b8171;margin-top:0}
+.preview-allocation-bar{display:flex;gap:2px;height:12px;border-radius:8px;overflow:hidden;margin:14px 0 12px}.preview-allocation-bar i:nth-child(1){width:60%;background:#26764b}.preview-allocation-bar i:nth-child(2){width:25%;background:#9fc27f}.preview-allocation-bar i:nth-child(3){width:15%;background:#d9ae59}
+.preview-allocation-legend{display:grid;gap:7px}.preview-allocation-legend>span{display:grid;grid-template-columns:8px 1fr auto;align-items:center;gap:7px;font-size:.72rem;color:#51675a}.preview-allocation-legend i{width:8px;height:8px;border-radius:3px;background:#26764b}.preview-allocation-legend>span:nth-child(2) i{background:#9fc27f}.preview-allocation-legend>span:nth-child(3) i{background:#d9ae59}.preview-allocation-legend b{color:#243e30}
+.preview-footer{display:flex;align-items:center;gap:6px;color:#728477;font-size:.63rem}.preview-footer svg{width:13px;height:13px;flex-shrink:0}
