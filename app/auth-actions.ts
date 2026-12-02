@@ -23,7 +23,8 @@ export async function register(form:FormData){
  const client=await supabase();
  const origin=process.env.KOVAULT_APP_URL;
  if(!origin)redirect("/?mode=register&message=Registration+is+not+configured.");
- const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:origin+"/auth/callback"}});
+ const invitation=(await cookies()).get(INVITE_COOKIE)?.value;
+ const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:origin+"/auth/callback",...(validInvitation(invitation)?{data:{kovault_invitation:invitation}}:{})}});
  if(error){
    if(error.code==="weak_password")redirect("/?mode=register&message=Choose+a+stronger+unique+password+with+at+least+12+characters.");
    if(error.status===429)redirect("/?mode=register&message=A+verification+email+may+already+be+on+its+way.+Check+your+inbox+and+spam.+Wait+at+least+60+seconds+before+trying+again.");
