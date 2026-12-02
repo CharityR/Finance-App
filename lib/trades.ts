@@ -43,6 +43,7 @@ export function undoTrade(data:DashboardData,id:string,now=new Date().toISOStrin
  const history=data.investmentTrades??[],t=history.find(r=>r.id===id);
  if(!t||history.filter(r=>r.holdingId===t.holdingId).at(-1)?.id!==id)throw new Error("Only the latest transaction for an investment can be undone.");
  const h=data.holdings.find(r=>r.id===t.holdingId);if(!h||h.marketPriceMinor==null)throw new Error("Holding unavailable.");
+ if(h.lastBalanceCorrectionAt&&t.createdAt<=h.lastBalanceCorrectionAt)throw new Error("This transaction predates a balance correction. Edit the current investment instead.");
  if(t.accountId&&t.accountDeltaMinor!=null)accountAdjust(data,t.accountId,-t.accountDeltaMinor,now);
  const holdings=t.createdHolding?data.holdings.filter(r=>r.id!==h.id):data.holdings.map(r=>r.id!==h.id?r:{...r,unitsMicros:t.priorUnits,averageCostMinor:t.priorUnits?Math.max(1,Math.round(t.priorCostMinor*1e6/t.priorUnits)):0,costBasisMinor:t.priorCostMinor,amountMinor:valueForUnits(t.priorUnits,h.marketPriceMinor!),updatedAt:now});
  return {...data,holdings,investmentTrades:history.filter(r=>r.id!==id)};
