@@ -2,7 +2,6 @@
 import {supabase,betaUser} from "../lib/supabase";
 import {redirect} from "next/navigation";
 import {cookies} from "next/headers";
-import {INVITE_COOKIE,validInvitation} from "../lib/beta-invitation";
 export async function login(form:FormData){
  (await cookies()).delete("kovault-recovery");
  const email=String(form.get("email")??"").trim().toLowerCase(),password=String(form.get("password")??"");
@@ -18,13 +17,11 @@ export async function login(form:FormData){
 export async function register(form:FormData){
  (await cookies()).delete("kovault-recovery");
  const email=String(form.get("email")??"").trim().toLowerCase(),password=String(form.get("password")??"");
- if(!(process.env.KOVAULT_BETA_EMAILS??"").split(",").map(v=>v.trim().toLowerCase()).includes(email)&&!validInvitation((await cookies()).get(INVITE_COOKIE)?.value))redirect("/?mode=register&message=Open+your+beta+invitation+link+to+register.");
  if(password.length<12)redirect("/?mode=register&message=Choose+a+password+with+at+least+12+characters.");
  const client=await supabase();
  const origin=process.env.KOVAULT_APP_URL;
  if(!origin)redirect("/?mode=register&message=Registration+is+not+configured.");
- const invitation=(await cookies()).get(INVITE_COOKIE)?.value;
- const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:origin+"/auth/callback",...(validInvitation(invitation)?{data:{kovault_invitation:invitation}}:{})}});
+ const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:origin+"/auth/callback"}});
  if(error){
    if(error.code==="weak_password")redirect("/?mode=register&message=Choose+a+stronger+unique+password+with+at+least+12+characters.");
    if(error.status===429)redirect("/?mode=register&message=A+verification+email+may+already+be+on+its+way.+Check+your+inbox+and+spam.+Wait+at+least+60+seconds+before+trying+again.");

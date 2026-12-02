@@ -1,7 +1,6 @@
 import {NextResponse} from "next/server";
 import {cookies} from "next/headers";
 import {supabase} from "../../../lib/supabase";
-import {INVITE_COOKIE,validInvitation} from "../../../lib/beta-invitation";
 export const dynamic="force-dynamic";
 export async function POST(request:Request){
  const origin=process.env.KOVAULT_APP_URL;
@@ -16,11 +15,9 @@ export async function POST(request:Request){
   if(!email||!password||email.length>254||password.length>256)return reply("Enter a valid email and password.",creating);
   const jar=await cookies();jar.delete("kovault-recovery");const client=await supabase();
   if(creating){
-   const invitation=jar.get(INVITE_COOKIE)?.value,allowed=(process.env.KOVAULT_BETA_EMAILS??"").split(",").map(v=>v.trim().toLowerCase()).includes(email);
-   if(!allowed&&!validInvitation(invitation))return reply("Open your original beta invitation link to register.",true);
    if(password.length<12)return reply("Choose a password with at least 12 characters.",true);
    if(!origin)return reply("Registration is temporarily unavailable.",true);
-   const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:origin+"/auth/callback",...(validInvitation(invitation)?{data:{kovault_invitation:invitation}}:{})}});
+   const {data,error}=await client.auth.signUp({email,password,options:{emailRedirectTo:origin+"/auth/callback"}});
    if(error){console.warn("KoVault signup",error.code??"unknown",error.status??0);if(error.status===429)return reply("Check your inbox and spam. Wait at least 60 seconds before trying again.",true);return reply("Could not create account. If you already registered, try signing in or resetting your password.",true);}
    if(data.session)return reply();
    return reply("Check your email and spam folder to verify your account, then sign in.");
