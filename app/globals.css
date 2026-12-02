@@ -146,3 +146,17 @@
 @media(max-width:600px){.investment-expanded>.investment-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.investment-expanded{padding:10px 12px}.investment-detail-actions>.button{flex:1 1 auto;min-width:0;white-space:normal}}
 
 .balance-list-disclosure>summary{cursor:pointer;list-style:none;border:0;border-radius:var(--radius);background:var(--surface);padding:14px 16px;display:flex;gap:10px;align-items:center}.balance-list-disclosure>summary::-webkit-details-marker{display:none}.balance-list-disclosure>summary>div{flex:1;display:flex;align-items:center;flex-wrap:wrap;gap:6px 12px}.balance-list-disclosure>summary strong{margin:0;font-size:1.15rem}.balance-list-disclosure>summary>svg{width:18px;height:18px;flex:none;color:var(--muted)}.balance-list-disclosure[open]>summary>svg{transform:rotate(90deg)}.balance-list-disclosure[open]>summary{border-bottom:1px solid var(--line);border-radius:var(--radius) var(--radius) 0 0}.money-screen>.asset-breakdown{margin-bottom:10px}.balance-list-disclosure .money-list-top{border-top:0}
+
+.wealth-history-clean{padding:15px 17px;min-width:0;overflow:hidden}
+.wealth-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.wealth-toolbar h2{font-size:1.04rem;display:flex;align-items:center;gap:5px;margin:0}
+.wealth-toolbar select{width:auto;max-width:100%;min-height:36px;height:36px;padding:6px 29px 6px 10px;font-size:.82rem}
+.wealth-history-clean .wealth-change{margin:0 0 10px;gap:4px}
+.wealth-history-clean .wealth-change>div{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.wealth-history-clean .wealth-change strong{font-size:clamp(1.25rem,2.1vw,1.55rem);line-height:1.25}
+.wealth-percent{font-size:.85rem;font-weight:700}
+.wealth-chart-layout{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px;align-items:stretch;margin:8px 0}
+.wealth-y-labels{display:flex;flex-direction:column;justify-content:space-between;font-size:.71rem;color:var(--muted);padding:3px 0 20px;white-space:nowrap}
+.wealth-plot{min-width:0}.wealth-plot svg{display:block;width:100%;height:120px;overflow:visible}
+.wealth-x-labels{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted)}
+.wealth-values{margin-top:8px;font-size:.85rem}.wealth-history-clean .wealth-history-list{max-height:220px;overflow:auto}
