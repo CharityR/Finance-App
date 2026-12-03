@@ -2,7 +2,7 @@ import {PRODUCT_LABELS} from "./products";
 import {convertToNaira,displayValue,money,rateFor,monthSummary,progress,summarize,todayInLagos,transactionNaira,type Category,type DashboardData,type Holding,type Transaction} from "./finance";
 import {investmentGoalValue,investmentSummary} from "./investments";
 export type Page="home"|"money"|"invest"|"goals";
-export type MoneyView="balances"|"activity";
+export type MoneyView="balances"|"activity"|"budget";
 export type InvestView="portfolio"|"diversification"|"dividends";
 export type BalanceScope="everything"|"assets"|"debts";
 export type AssetCategory=Exclude<Category,"Debt">|"all";
@@ -67,6 +67,7 @@ export function usefulInsight(data:DashboardData,hidden=false,today=todayInLagos
   return {kind:"holding" as const,title:"Complete your financial picture",description:"Add balances or debts to put your recorded activity in context.",icon:"wallet",action:"Add a record",label:"Get started"};
 }
 export function readScreenHash(hash:string):{page:Page;money:MoneyView;invest:InvestView}{
+  if(hash==="#money-budget")return {page:"money",money:"budget",invest:"portfolio"};
   if(hash==="#money-activity"||hash==="#activity")return {page:"money",money:"activity",invest:"portfolio"};
   if(hash==="#money"||hash==="#money-balances"||hash==="#holdings")return {page:"money",money:"balances",invest:"portfolio"};
   if(hash==="#invest-dividends")return {page:"invest",money:"balances",invest:"dividends"};
