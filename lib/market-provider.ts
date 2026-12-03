@@ -1,6 +1,7 @@
 const env=process.env;
 import {instrumentFor,isCatalogId,searchCatalog,type Instrument} from "./investments";
 import {parseFinnhubQuote,parseDividendHistory,type MarketQuote} from "./quotes";
+import {parseAnnouncements} from "./dividend-announcements";
 import {parseKoboStocks,parseKoboDividends,type KoboRow} from "./kobo";
 
 const finnhubEnabled=()=>env.FINNHUB_DATA_LICENSED==="true"&&Boolean(env.FINNHUB_API_KEY);
@@ -12,7 +13,7 @@ async function ngxCatalog():Promise<KoboRow[]>{
  if(koboCache&&koboCache.expires>Date.now())return koboCache.rows;
  if(pendingKobo)return pendingKobo;
  const key=env.KOBO_API_KEY;if(!key)throw new Error("NGX provider not connected.");
- pendingKobo=(async()=>{const r=await fetch("https://koboterminal.com/api/ngxdata/stocks",{headers:{"X-API-Key":key,Accept:"application/json"},signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error("NGX data unavailable.");const rows=parseKoboStocks(await r.json());koboCache={expires:Date.now()+30*60_000,rows};return rows;})();
+ pendingKobo=(async()=>{const r=await fetch("https://koboterminal.com/api/ngxdata/stocks",{headers:{"X-API-Key":key,Accept:"application/json"},signal:AbortSignal.timeout(10000),next:{revalidate:1800}});if(!r.ok)throw new Error("NGX data unavailable.");const rows=parseKoboStocks(await r.json());koboCache={expires:Date.now()+30*60_000,rows};return rows;})();
  try{return await pendingKobo;}finally{pendingKobo=null;}
 }
 async function finnhub(path:string,params:Record<string,string>){const key=env.FINNHUB_API_KEY;if(!key)throw new Error("Provider not connected.");const url=new URL(`https://finnhub.io/api/v1/${path}`);for(const [name,value] of Object.entries(params))url.searchParams.set(name,value);const response=await fetch(url,{headers:{"X-Finnhub-Token":key,"Accept":"application/json"},signal:AbortSignal.timeout(6000)});if(!response.ok)throw new Error("Provider data unavailable.");return response.json();}
@@ -36,10 +37,12 @@ async function fetchMarketQuote(instrumentId:string):Promise<MarketQuote>{
  const instrument=instrumentFor(instrumentId);if(!instrument)throw new Error("Unknown investment.");
  if(!marketDataConfigured())throw new Error("Market data not enabled.");
  const key=env.FINNHUB_API_KEY;
- if(instrument.market==="local"){if(!koboEnabled())throw new Error("NGX provider not enabled.");const row=(await ngxCatalog()).find(r=>r.instrument.id===instrumentId);if(!row?.quote)throw new Error("NGX quote unavailable.");const dividend=await fetch(`https://koboterminal.com/api/ngxdata/dividends/${encodeURIComponent(instrument.symbol)}`,{headers:{"X-API-Key":env.KOBO_API_KEY!,Accept:"application/json"},signal:AbortSignal.timeout(6000)}).then(r=>r.ok?r.json():null).then(r=>parseKoboDividends(r,new Date().toISOString())).catch(()=>null);return {...row.quote,dividend};}
+ if(instrument.market==="local"){if(!koboEnabled())throw new Error("NGX provider not enabled.");const row=(await ngxCatalog()).find(r=>r.instrument.id===instrumentId);if(!row?.quote)throw new Error("NGX quote unavailable.");const dividend=await fetch(`https://koboterminal.com/api/ngxdata/dividends/${encodeURIComponent(instrument.symbol)}`,{headers:{"X-API-Key":env.KOBO_API_KEY!,Accept:"application/json"},signal:AbortSignal.timeout(6000),next:{revalidate:86400}}).then(r=>r.ok?r.json():null).then(r=>parseKoboDividends(r,new Date().toISOString())).catch(()=>null);return {...row.quote,dividend};}
  if(!key||!finnhubEnabled())throw new Error("US provider not enabled.");
  if(!isCatalogId(instrumentId)&&!(await usCatalog()).some(i=>i.id===instrumentId))throw new Error("Unverified US security.");
  const to=new Date(),from=new Date(to);from.setUTCFullYear(from.getUTCFullYear()-1);const iso=(d:Date)=>d.toISOString().slice(0,10);
  const [raw,dividend]=await Promise.all([finnhub("quote",{symbol:instrument.symbol}),finnhub("stock/dividend",{symbol:instrument.symbol,from:iso(from),to:iso(to)}).then(d=>parseDividendHistory(d,iso(to))).catch(()=>null)]);
  return {...parseFinnhubQuote(instrumentId,raw),dividend};
 }
+
+export async function getDividendAnnouncements(){if(!koboEnabled())throw Error("Dividend provider not enabled.");const r=await fetch("https://koboterminal.com/api/ngxdata/dividends-calendar?limit=500",{headers:{"X-API-Key":env.KOBO_API_KEY!,Accept:"application/json"},signal:AbortSignal.timeout(10000),next:{revalidate:21600}});if(!r.ok)throw Error("Dividend data unavailable.");return parseAnnouncements(await r.json());}
