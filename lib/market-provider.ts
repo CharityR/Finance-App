@@ -1,6 +1,7 @@
 const env=process.env;
 import {instrumentFor,isCatalogId,searchCatalog,type Instrument} from "./investments";
 import {parseFinnhubQuote,parseDividendHistory,type MarketQuote} from "./quotes";
+import {parseFinnhubDividendMetric} from "./finnhub-dividend";
 import {parseAnnouncements} from "./dividend-announcements";
 import {parseKoboStocks,parseKoboDividends,type KoboRow} from "./kobo";
 
@@ -16,7 +17,7 @@ async function ngxCatalog():Promise<KoboRow[]>{
  pendingKobo=(async()=>{const r=await fetch("https://koboterminal.com/api/ngxdata/stocks",{headers:{"X-API-Key":key,Accept:"application/json"},signal:AbortSignal.timeout(10000),next:{revalidate:1800}});if(!r.ok)throw new Error("NGX data unavailable.");const rows=parseKoboStocks(await r.json());koboCache={expires:Date.now()+30*60_000,rows};return rows;})();
  try{return await pendingKobo;}finally{pendingKobo=null;}
 }
-async function finnhub(path:string,params:Record<string,string>){const key=env.FINNHUB_API_KEY;if(!key)throw new Error("Provider not connected.");const url=new URL(`https://finnhub.io/api/v1/${path}`);for(const [name,value] of Object.entries(params))url.searchParams.set(name,value);const response=await fetch(url,{headers:{"X-Finnhub-Token":key,"Accept":"application/json"},signal:AbortSignal.timeout(6000)});if(!response.ok)throw new Error("Provider data unavailable.");return response.json();}
+async function finnhub(path:string,params:Record<string,string>){const key=env.FINNHUB_API_KEY;if(!key)throw new Error("Provider not connected.");const url=new URL(`https://finnhub.io/api/v1/${path}`);for(const [name,value] of Object.entries(params))url.searchParams.set(name,value);const response=await fetch(url,{headers:{"X-Finnhub-Token":key,"Accept":"application/json"},signal:AbortSignal.timeout(6000)});if(!response.ok){if(path==="stock/dividend"||path==="stock/metric")console.warn("Finnhub dividend endpoint unavailable",path,response.status);throw new Error("Provider data unavailable.");}return response.json();}
 let catalogCache:{expires:number;instruments:Instrument[]}|null=null;
 async function usCatalog():Promise<Instrument[]>{if(catalogCache&&catalogCache.expires>Date.now())return catalogCache.instruments;const raw=await finnhub("stock/symbol",{exchange:"US",currency:"USD"});if(!Array.isArray(raw))throw new Error("Symbol data unavailable.");const list:Instrument[]=[];for(const row of raw){if(!row||typeof row!=="object")continue;const {symbol,description,currency,type}=row as {symbol?:unknown;description?:unknown;currency?:unknown;type?:unknown};if(typeof symbol!=="string"||!/^\w[A-Z0-9.-]{0,14}$/.test(symbol)||symbol!==symbol.toUpperCase()||currency!=="USD"||typeof description!=="string")continue;const name=description.trim().slice(0,90);if(!name)continue;const id=`US:${symbol}`;if(!instrumentFor(id))continue;list.push({id,symbol,name,market:"international",currency:"USD",type:type==="ETF"?"ETF":type==="Common Stock"?"Stock":"Other",exposure:"Provider-listed · exposure unavailable"});}catalogCache={expires:Date.now()+600_000,instruments:list};return list;}
 export async function searchInvestments(query:string){const local=searchCatalog(query);if(!marketDataConfigured()||query.trim().length<2)return {results:local.slice(0,30),providerAvailable:false};const lists=await Promise.allSettled([finnhubEnabled()?usCatalog():Promise.reject(),koboEnabled()?ngxCatalog().then(r=>r.map(x=>x.instrument)):Promise.reject()]);const words=query.toLowerCase().trim().split(/\s+/);const matches=lists.flatMap(r=>r.status==="fulfilled"?r.value:[]).filter(i=>words.every(w=>`${i.symbol} ${i.name}`.toLowerCase().split(/[^a-z0-9.-]+/).some(t=>t.startsWith(w))));const merged=new Map([...local,...matches].map(i=>[i.id,i]));return {results:[...merged.values()].sort((a,b)=>Number(b.symbol.toLowerCase()===query.toLowerCase())-Number(a.symbol.toLowerCase()===query.toLowerCase())).slice(0,30),providerAvailable:lists.some(r=>r.status==="fulfilled")};}
@@ -41,7 +42,9 @@ async function fetchMarketQuote(instrumentId:string):Promise<MarketQuote>{
  if(!key||!finnhubEnabled())throw new Error("US provider not enabled.");
  if(!isCatalogId(instrumentId)&&!(await usCatalog()).some(i=>i.id===instrumentId))throw new Error("Unverified US security.");
  const to=new Date(),from=new Date(to);from.setUTCFullYear(from.getUTCFullYear()-1);const iso=(d:Date)=>d.toISOString().slice(0,10);
- const [raw,dividend]=await Promise.all([finnhub("quote",{symbol:instrument.symbol}),finnhub("stock/dividend",{symbol:instrument.symbol,from:iso(from),to:iso(to)}).then(d=>parseDividendHistory(d,iso(to))).catch(()=>null)]);
+ const [raw,history]=await Promise.all([finnhub("quote",{symbol:instrument.symbol}),finnhub("stock/dividend",{symbol:instrument.symbol,from:iso(from),to:iso(to)}).then(d=>parseDividendHistory(d,iso(to))).catch(()=>null)]);
+ let dividend=history;
+ if(!dividend){const annualMinor=await finnhub("stock/metric",{symbol:instrument.symbol,metric:"all"}).then(parseFinnhubDividendMetric).catch(()=>null);if(annualMinor!==null)dividend={annualMinor,frequency:null,source:"finnhub",asOf:iso(to)};}
  return {...parseFinnhubQuote(instrumentId,raw),dividend};
 }
 
