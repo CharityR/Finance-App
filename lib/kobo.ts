@@ -5,14 +5,18 @@ export function parseKoboDividends(raw:unknown,asOf:string):DividendSnapshot|nul
   if(!raw||typeof raw!=="object")return null;
   const data=raw as {success?:boolean;history?:unknown[]};
   if(!data.success||!Array.isArray(data.history))return null;
+  const seen=new Set<string>();
   const rows=data.history.map(item=>{
     if(!item||typeof item!=="object")return null;
     const r=item as Record<string,unknown>;
     if(r.currency!=="NGN")return null;
+    const key=`${r.ex_dividend_date??r.pay_date}:${r.dividend_per_share}`;
+    if(seen.has(key))return false;
+    seen.add(key);
     return {date:r.pay_date,amount:r.dividend_per_share};
   });
   if(rows.some(r=>r===null))return null;
-  const result=parseDividendHistory(rows,asOf);
+  const result=parseDividendHistory(rows.filter(r=>r!==false),asOf);
   return result?{...result,source:"kobo"}:null;
 }
 

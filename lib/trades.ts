@@ -36,7 +36,7 @@ export function tradeUpdate(data:DashboardData,a:Extract<DashboardAction,{kind:"
   accountAdjust(data,account.id,delta,now);
  }
  const updated:Holding={...(h??{id,name:instrumentLabel(i),category:"Investments",currency:i.currency,instrumentId:i.id,dividendYieldBps:null,note:a.note,quoteSource:"manual",quoteAsOf:now}),unitsMicros:units,averageCostMinor:average,costBasisMinor:cost,marketPriceMinor:price,amountMinor:amount,updatedAt:now};
- const trade:InvestmentTrade={id:crypto.randomUUID(),holdingId:id,instrumentId:i.id,currency:i.currency,side:a.side,date:a.date,unitsMicros:a.unitsMicros,priceMinor:a.priceMinor,feesMinor:a.feesMinor,grossMinor:gross,realizedMinor:selling?gross-a.feesMinor-removed:null,createdAt:now,priorUnits:oldUnits,priorCostMinor:oldCost,createdHolding:!h,accountId:account?.id??null,accountDeltaMinor:delta};
+ const trade:InvestmentTrade={id:crypto.randomUUID(),holdingId:id,instrumentId:i.id,currency:i.currency,rateMinor:rateFor(data.settings,i.currency),side:a.side,date:a.date,unitsMicros:a.unitsMicros,priceMinor:a.priceMinor,feesMinor:a.feesMinor,grossMinor:gross,realizedMinor:selling?gross-a.feesMinor-removed:null,createdAt:now,priorUnits:oldUnits,priorCostMinor:oldCost,createdHolding:!h,accountId:account?.id??null,accountDeltaMinor:delta};
  return {...data,holdings:h?data.holdings.map(r=>r.id===h.id?updated:r):[updated,...data.holdings],investmentTrades:[...history,trade]};
 }
 export function undoTrade(data:DashboardData,id:string,now=new Date().toISOString()){

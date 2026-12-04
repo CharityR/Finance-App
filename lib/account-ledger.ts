@@ -1,4 +1,4 @@
-import {MAX_MINOR,type DashboardData,type DashboardAction,type Holding,type Currency} from "./finance";
+import {MAX_MINOR,rateFor,type DashboardData,type DashboardAction,type Holding,type Currency} from "./finance";
 
 export function spendable(h:Holding){return ["Cash","Savings","Emergency fund"].includes(h.category)&&!h.product;}
 export function accountAdjust(data:DashboardData,id:string,delta:number,now:string,allowDebt=false){
@@ -15,7 +15,7 @@ export function moneyTransfer(data:DashboardData,a:Extract<DashboardAction,{kind
  if((data.moneyMovements??[]).length>=2000)throw new Error("Transfer limit reached.");
  accountAdjust(data,from.id,-a.fromMinor,now);
  accountAdjust(data,to.id,a.mode==="repayment"?-a.toMinor:a.toMinor,now,a.mode==="repayment");
- data.moneyMovements=[...(data.moneyMovements??[]),{id:crypto.randomUUID(),fromId:from.id,toId:to.id,fromName:from.name,toName:to.name,fromCurrency:from.currency,toCurrency:to.currency,fromMinor:a.fromMinor,toMinor:a.toMinor,date:a.date,kind:a.mode,createdAt:now}];
+ data.moneyMovements=[...(data.moneyMovements??[]),{id:crypto.randomUUID(),fromId:from.id,toId:to.id,fromName:from.name,toName:to.name,fromCurrency:from.currency,toCurrency:to.currency,fromCategory:from.category,toCategory:to.category,fromRateMinor:rateFor(data.settings,from.currency),toRateMinor:rateFor(data.settings,to.currency),fromMinor:a.fromMinor,toMinor:a.toMinor,date:a.date,kind:a.mode,createdAt:now}];
 }
 export function undoMovement(data:DashboardData,id:string,now:string){
  const row=data.moneyMovements?.find(r=>r.id===id);if(!row)throw new Error("Transfer not found.");
