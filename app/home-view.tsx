@@ -9,7 +9,7 @@ import WealthHistory from "./wealth-history";
 type Props={data:DashboardData;displayName:string;hidden:boolean;pending:boolean;onToggle:()=>void;onCurrency:(currency:DisplayCurrency)=>void;open:(modal:Modal)=>void;onMoney:(view:MoneyView,scope?:BalanceScope,category?:AssetCategory)=>void;onInvest:(view?:InvestView)=>void;onGoals:()=>void;onCapture:()=>void};
 export default function HomeView({data,displayName,hidden,pending,onToggle,onCurrency,open,onMoney,onInvest,onGoals,onCapture}:Props){
   const [news,setNews]=useState<{headline:string;url:string;source:string;date:string;symbol:string}|null>(null);
-  useEffect(()=>{if(hidden)return;let active=true;fetch("/api/portfolio-news").then(r=>r.ok?r.json():null).then(v=>{if(active)setNews(v?.item??null)}).catch(()=>{});return()=>{active=false};},[hidden]);
+  useEffect(()=>{if(hidden)return;let active=true;fetch("/api/portfolio-news").then(r=>r.ok?r.json():null).then(v=>{if(active)setNews((v as {item?:{headline:string;url:string;source:string;date:string;symbol:string}}|null)?.item??null)}).catch(()=>{});return()=>{active=false};},[hidden]);
   const totals=summarize(data),s=data.settings,stats=monthSummary(data,todayInLagos().slice(0,7)),counts=goalCounts(data),insight=usefulInsight(data,hidden);
   const fmt=(value:number)=>hidden?"••••••":money(displayValue(value,s),s.displayCurrency);
   const goal=allGoals(data).filter(g=>g.target>0&&g.current!==null).sort((a,b)=>progress(b.current!,b.target).percent-progress(a.current!,a.target).percent)[0];
