@@ -14,7 +14,7 @@ export const PRODUCT_TYPES=["mutual-fund","money-market","bond","treasury-bill",
 export type ProductType=typeof PRODUCT_TYPES[number];
 export type ProductDetails={type:ProductType;principalMinor:number;annualRateBps:number|null;startDate:string|null;maturityDate:string|null;faceValueMinor:number|null;frequency:DividendFrequency|null};
 export type Holding = {id:string; name:string; category:Category; currency:Currency; amountMinor:number; instrumentId:string|null; dividendYieldBps:number|null; unitsMicros?:number|null;averageCostMinor?:number|null;costBasisMinor?:number|null;lastBalanceCorrectionAt?:string;marketPriceMinor?:number|null;annualDividendPerUnitMinor?:number|null;dividendFrequency?:DividendFrequency|null;dividendSource?:"sample"|"finnhub"|"kobo"|null;dividendAsOf?:string|null;quoteSource?:"sample"|"finnhub"|"kobo"|"manual"|null;quoteAsOf?:string|null;product?:ProductDetails|null;note:string; updatedAt:string};
-export type Transaction = {id:string; name:string; type:"income"|"expense"; category:string; currency:Currency; amountMinor:number; date:string; rateMinor:number; accountId?:string|null; balanceDetached?:boolean; note:string; updatedAt:string};
+export type Transaction = {id:string; name:string; type:"income"|"expense"; category:string; currency:Currency; amountMinor:number; date:string; rateMinor:number; accountId?:string|null; balanceDetached?:boolean; dividendEventKey?:string; note:string; updatedAt:string};
 export type GoalKey="savings"|"emergency"|"yearly"|"localInvest"|"localDividend"|"intlInvest"|"intlDividend";
 export type GoalDates=Partial<Record<GoalKey,string|null>>;
 export type Settings = {displayCurrency:DisplayCurrency; usdRate:number; gbpRate:number; eurRate:number; savingsGoal:number; emergencyGoal:number; yearlyGoal:number; localInvestmentGoal:number; internationalInvestmentGoal:number; localDividendGoal:number; internationalDividendGoal:number; ratesUpdatedAt:string|null;rateSource?:"frankfurter"|"manual";preferredName?:string;goalDates?:GoalDates};
@@ -39,7 +39,7 @@ const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(value => {
   const d = new Date(`${value}T00:00:00Z`); return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10) === value && value >= "1900-01-01" && value <= "2100-12-31";
 }, "Enter a valid date");
 const holdingSchema = z.object({kind:z.literal("holding.save"),id:uuid.optional(),name,category:z.enum(CATEGORIES),currency,amountMinor,note,instrumentId:z.string().max(40).nullable().optional(),dividendYieldBps:z.number().int().min(0).max(2000).nullable().optional()}).strict();
-const transactionSchema = z.object({kind:z.literal("transaction.save"),id:uuid.optional(),name,type:z.enum(["income","expense"]),category:z.string().max(30),currency,amountMinor:amountMinor.min(1),date,rateMinor:rate.min(1),accountId:uuid.nullable().optional(),autoCash:z.boolean().optional(),note}).strict();
+const transactionSchema = z.object({kind:z.literal("transaction.save"),id:uuid.optional(),name,type:z.enum(["income","expense"]),category:z.string().max(30),currency,amountMinor:amountMinor.min(1),date,rateMinor:rate.min(1),accountId:uuid.nullable().optional(),autoCash:z.boolean().optional(),dividendEventKey:z.string().regex(/^NGX:[A-Z0-9][A-Z0-9.-]{0,19}:\d{4}-\d{2}-\d{2}:\d+$/).max(80).optional(),note}).strict();
 export const actionSchema = z.discriminatedUnion("kind", [
   holdingSchema, transactionSchema,
   z.object({kind:z.literal("budget.save"),month:z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/),plannedIncome:amountMinor.nullable(),spendingLimit:amountMinor.nullable(),categories:z.array(z.object({category:z.enum(EXPENSE_CATEGORIES),limit:amountMinor.min(1)}).strict()).max(EXPENSE_CATEGORIES.length)}).strict(),
@@ -80,6 +80,7 @@ export const actionSchema = z.discriminatedUnion("kind", [
   }
   if (action.kind === "transaction.save") {
     const valid:string[] = action.type === "income" ? [...INCOME_CATEGORIES] : [...EXPENSE_CATEGORIES];
+    if(action.dividendEventKey&&(action.type!=="income"||action.category!=="Investment income"||action.currency!=="NGN"))ctx.addIssue({code:"custom",message:"Invalid dividend confirmation.",path:["dividendEventKey"]});
     if (!valid.includes(action.category)) ctx.addIssue({code:"custom",message:"Choose a valid transaction category.",path:["category"]});
     if(action.currency==="NGN" && action.rateMinor!==100) ctx.addIssue({code:"custom",message:"Naira transactions use the naira amount directly.",path:["rateMinor"]});
   }

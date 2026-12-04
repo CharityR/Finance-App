@@ -9,6 +9,6 @@ export function parseAnnouncements(raw:unknown):DividendAnnouncement[]{
  const exDate=date(r.ex_dividend_date),recordDate=date(r.record_date),payDate=date(r.pay_date);
  const perShareMinor=typeof r.dividend_per_share==="number"?Math.round(r.dividend_per_share*100):0;
  if(r.currency!=="NGN"||typeof r.symbol!=="string"||!/^[A-Z0-9][A-Z0-9.-]{0,19}$/.test(r.symbol)||!exDate||!Number.isSafeInteger(perShareMinor)||perShareMinor<=0)continue;
- const row={instrumentId:"NGX:"+r.symbol,exDate,recordDate,payDate,perShareMinor};rows.set(JSON.stringify(row),row);}
+ const row={instrumentId:"NGX:"+r.symbol,exDate,recordDate,payDate,perShareMinor};rows.set(`${row.instrumentId}:${row.payDate??row.exDate}:${row.perShareMinor}`,row);}
  return [...rows.values()].sort((a,b)=>a.exDate.localeCompare(b.exDate));
 }
