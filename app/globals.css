@@ -175,3 +175,5 @@
 .dividend-announcements-card{margin-bottom:14px}
 
 .goals-simple-heading{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;min-width:0}.goals-simple-heading h1{font-size:1.2rem;margin:0}.goals-simple-heading small{font-size:.8rem;color:var(--muted)}.goal-grid-focused.goals-unified-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}.goals-unified-grid:has(>article:only-child){grid-template-columns:minmax(0,520px)}
+
+.import-rows{display:grid;gap:8px;max-height:400px;overflow:auto}.import-row{display:grid;gap:5px;border:1px solid var(--line);border-radius:10px;padding:9px}.import-row small{color:var(--muted);overflow-wrap:anywhere}.import-row .field{margin:0}.import-row input[type=checkbox]{width:auto;min-height:0;accent-color:var(--green)}
