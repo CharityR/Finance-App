@@ -70,3 +70,17 @@ export function verifySandboxWebhook(received: string | null) {
   const a = Buffer.from(configured), b = Buffer.from(received);
   return a.length === b.length && timingSafeEqual(a, b);
 }
+
+export async function exchangeSandboxCode(code: string) {
+  const response = await fetch(API + "/v2/accounts/auth", {
+    method: "POST",
+    headers: { accept: "application/json", "content-type": "application/json", "mono-sec-key": secret() },
+    body: JSON.stringify({ code }),
+    redirect: "error", cache: "no-store", signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) throw new Error("Bank connection could not be verified");
+  const result = object(await response.json());
+  if (typeof result.id !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(result.id)) {
+    throw new Error("Invalid bank connection response");
+  }
+}
