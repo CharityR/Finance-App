@@ -21,4 +21,4 @@
 
 .signin-card .signin-form{display:grid;gap:14px;margin:16px 0 0}.signin-form .signin-forgot{justify-self:end;font-size:.83rem;line-height:1.4;padding:2px 0 4px}.signin-form .button.primary{margin:0}.signin-card .signin-alternate{margin-top:24px;padding-top:24px;gap:12px}.signin-card .signin-note{margin-top:24px}.signin-session{margin-top:16px;text-align:center}
 
-.signin-card .signin-form{gap:12px;margin:12px 0 0}.signin-form .button{width:100%;justify-content:center}.signin-card>.signin-forgot{display:inline-block;margin-top:14px;font-size:.85rem}.signin-card .signin-note{margin-top:20px}
+.signin-card .signin-form{gap:12px;margin:12px 0 0}.signin-form .button{width:100%;justify-content:center}.signin-card>.signin-forgot{display:block;width:fit-content;max-width:100%;margin-top:14px;font-size:.85rem}.signin-card .signin-note{margin-top:20px}
