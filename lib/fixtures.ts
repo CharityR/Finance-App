@@ -62,7 +62,7 @@ export function validatedFixtureAction(raw:unknown):DashboardAction|null{
     case "activity.import":return a.rows.every(r=>r.date<=todayInLagos())?a:null;
     case "transaction.save":return a.rateMinor>0&&/^[A-Za-z0-9][A-Za-z0-9 .&+-]{0,69}$/.test(a.name)&&a.date<=todayInLagos()&&a.note===TEST_NOTE?a:null;
     case "settings.save":case "budget.save":return a;
-    case "goal.update":case "goals.save":case "profile.save":return a;
+    case "goalBudget.save":case "goal.update":case "goals.save":case "profile.save":return a;
     case "investmentGoals.save":return a;
     case "holding.delete":case "transaction.delete":return a;
   }

@@ -22,3 +22,17 @@ export function savingsSchedule(current:number|null,target:number,date:string|nu
  const months=Math.max(1,(endYear-year)*12+endMonth-month);
  return {months,monthly:Math.ceil(plan.remaining/months)};
 }
+
+type FundingGoal={key:string;current:number|null;target:number;deadline?:string|null};
+
+export function monthlyGoalFunding(goals:FundingGoal[],budget:number|null,today=todayInLagos()){
+ let monthly=0,scheduled=0,unscheduled=0;
+ for(const goal of goals){
+   if((goal.key!=="savings"&&goal.key!=="emergency")||goal.target<=0||
+     (goal.current!==null&&goal.current>=goal.target))continue;
+   const schedule=savingsSchedule(goal.current,goal.target,goal.deadline,today);
+   if(schedule){monthly+=schedule.monthly;scheduled++;}
+   else unscheduled++;
+ }
+ return {monthly,scheduled,unscheduled,spare:budget===null||scheduled===0?null:budget-monthly};
+}

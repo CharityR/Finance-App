@@ -1,5 +1,5 @@
 "use client";
-import {savingsSchedule} from "../lib/goal-plan";
+import {monthlyGoalFunding,savingsSchedule} from "../lib/goal-plan";
 import {useCallback,useEffect,useState,type FormEvent} from "react";
 import {sampleQuote,valueForUnits,type MarketQuote} from "../lib/quotes";
 import {type DividendFrequency} from "../lib/finance";
@@ -12,7 +12,7 @@ import {allGoals,DIVIDEND_LOCAL,DIVIDEND_INTERNATIONAL} from "../lib/experience"
 import {Button,niceDate,Icon} from "./ui";
 export type Send=(action:DashboardAction,message:string)=>Promise<boolean>;
 import type {DividendDraft} from "../lib/dividend-entitlement";
-export type Modal={kind:"activity-import"}|{kind:"investment-entry"}|{kind:"activity-entry"}|{kind:"transfer"}|{kind:"trade";instrumentId?:string;side?:"buy"|"sell"|"reinvest"}|{kind:"holding";item?:Holding;investment?:boolean;category?:Category;product?:ProductType}|{kind:"transaction";item?:Transaction;dividend?:boolean;draft?:DividendDraft}|{kind:"goals";goalKey?:GoalKey}|{kind:"investment-goals"}|{kind:"settings"}|{kind:"about"}|{kind:"quick-add"}|{kind:"account"}|{kind:"holding-group";items:Holding[]}|{kind:"beta-guide"}|{kind:"feedback"}|{kind:"privacy"}|{kind:"beta-reset"}|{kind:"profile"};
+export type Modal={kind:"activity-import"}|{kind:"investment-entry"}|{kind:"activity-entry"}|{kind:"transfer"}|{kind:"trade";instrumentId?:string;side?:"buy"|"sell"|"reinvest"}|{kind:"holding";item?:Holding;investment?:boolean;category?:Category;product?:ProductType}|{kind:"transaction";item?:Transaction;dividend?:boolean;draft?:DividendDraft}|{kind:"goals";goalKey?:GoalKey}|{kind:"goal-budget"}|{kind:"investment-goals"}|{kind:"settings"}|{kind:"about"}|{kind:"quick-add"}|{kind:"account"}|{kind:"holding-group";items:Holding[]}|{kind:"beta-guide"}|{kind:"feedback"}|{kind:"privacy"}|{kind:"beta-reset"}|{kind:"profile"};
 type FormProps={settings:Settings;send:Send;close:()=>void;pending:boolean;onError:(s:string)=>void};
 function FormActions({pending,close,remove,label}:{pending:boolean;close:()=>void;remove?:()=>void;label:string}){return <div className="dialog-actions">{remove&&<Button variant="danger" onClick={remove} disabled={pending}>Remove</Button>}<Button variant="secondary" onClick={close} disabled={pending}>Cancel</Button><Button type="submit" disabled={pending}>{pending?"Saving…":label}</Button></div>}
 function FixtureNotice(){return <div className="form-tip"><br/>Use fictional figures only.</div>}
@@ -104,18 +104,19 @@ export function GoalsForm({settings,data,goalKey,send,close,pending,onError}:For
  const initial=goals.find(goal=>goal.key===key)!;
  const [target,setTarget]=useState(initial.target);
  const [deadline,setDeadline]=useState(settings.goalDates?.[key]??"");
- const [capacity,setCapacity]=useState("");
  const today=todayInLagos();
  const currentYear=Number(today.slice(0,4));
  const planningYear=today.slice(5,7)==="12"?currentYear+1:currentYear;
  const goal=goals.find(item=>item.key===key)!;
  const isContribution=key==="savings"||key==="emergency";
  const plan=isContribution?savingsSchedule(goal.current,target,deadline,today):null;
- const capacityMinor=capacity.trim()?numberValue(capacity,s=>parseAmount(s,true)):null;
+ const sharedBudget=settings.monthlyGoalBudgetMinor??null;
+ const funding=monthlyGoalFunding(goals.map(item=>item.key===key?
+   {...item,target,deadline}:{...item,deadline:settings.goalDates?.[item.key as GoalKey]}),sharedBudget,today);
  const format=(amount:number)=>money(amount,goal.currency,true);
  function choose(next:GoalKey){
    const selected=goals.find(item=>item.key===next)!;
-   setKey(next);setTarget(selected.target);setDeadline(settings.goalDates?.[next]??"");setCapacity("");
+   setKey(next);setTarget(selected.target);setDeadline(settings.goalDates?.[next]??"");
  }
  function save(event:FormEvent){
    event.preventDefault();
@@ -141,12 +142,31 @@ export function GoalsForm({settings,data,goalKey,send,close,pending,onError}:For
        <small>Over {plan.months} {plan.months===1?"month":"months"}, with no interest assumed.</small></>}
      {key==="yearly"&&<small>Net worth also changes with debt and asset values. The gap is a change in net worth, not a deposit amount.</small>}
    </div>
-   {plan&&<label className="field">How much can you spare monthly? (optional)
-     <input value={capacity} inputMode="decimal" onChange={event=>setCapacity(grouped(event.target.value))}/>
-     <small className="field-hint" aria-live="polite">{capacityMinor===null?"Try an amount you can set aside for this goal after bills and other goals.":capacityMinor<plan.monthly?
-       `${format(plan.monthly-capacityMinor)} short each month. Try a later date or a smaller target.`:"Your monthly amount covers the target at this pace."}</small>
-   </label>}
+   {plan&&sharedBudget!==null&&<p className="field-hint" role="status">
+     {funding.spare!==null&&funding.spare<0?
+       `Your dated cash goals would be ${money(-funding.spare,"NGN",true)} over your monthly goal budget.`:
+       "Your dated cash goals fit your monthly goal budget at this pace."}
+   </p>}
  </div><FormActions pending={pending} close={close} label="Save goal" remove={goalKey&&goal.target>0?()=>void send({kind:"goal.update",key,target:0,deadline:null},"Goal removed."):undefined}/></form>;
+}
+export function GoalBudgetForm({settings,send,close,pending,onError}:FormProps){
+ const saved=settings.monthlyGoalBudgetMinor??null;
+ const [draft,setDraft]=useState(saved===null?"":grouped(amountInput(saved)));
+ function save(event:FormEvent){
+   event.preventDefault();
+   const amount=draft.trim()?numberValue(draft,input=>parseAmount(input,true)):null;
+   if(draft.trim()&&amount===null){onError("Enter a valid monthly amount.");return;}
+   void send({kind:"goalBudget.save",monthlyMinor:amount},amount===null?"Monthly goal budget cleared.":"Monthly goal budget saved.");
+ }
+ return <form onSubmit={save}>
+   <div className="form-body">
+     <label className="field">Available for cash goals each month (NGN)
+       <input inputMode="decimal" value={draft} onChange={event=>setDraft(grouped(event.target.value))}/>
+     </label>
+     <p className="field-hint">Enter what you can set aside after bills, debt payments and other commitments. Leave blank to clear the amount.</p>
+   </div>
+   <FormActions pending={pending} close={close} label="Save monthly budget"/>
+ </form>;
 }
 export const InvestmentGoalsForm=GoalsForm;
 export function SettingsForm({settings,send,close,pending}:FormProps){const [display,setDisplay]=useState<DisplayCurrency>(settings.displayCurrency),[usd,setUsd]=useState(settings.usdRate),[gbp,setGbp]=useState(settings.gbpRate),[eur,setEur]=useState(settings.eurRate);return <form onSubmit={e=>{e.preventDefault();void send({kind:"settings.save",displayCurrency:display,usdRate:usd,gbpRate:gbp,eurRate:eur},"Settings saved.")}}><div className="form-body"><FixtureNotice/><label className="field">Dashboard display currency<select value={display} onChange={e=>setDisplay(e.target.value as DisplayCurrency)}><option value="NGN">NGN — Naira</option><option value="USD">USD — US dollar</option></select></label><p className="form-description">Reference exchange rates are fetched automatically.</p><div className="fixture-meta"><span>USD<strong>{usd?money(usd,"NGN",true):"Unavailable"}</strong></span><span>GBP<strong>{gbp?money(gbp,"NGN",true):"Unavailable"}</strong></span><span>EUR<strong>{eur?money(eur,"NGN",true):"Unavailable"}</strong></span></div><details open={!usd}><summary>Manual fallback rates</summary><MoneyInput label="₦ per USD" currency="NGN" value={usd} onChange={setUsd} zeroLabel="Not set"/><MoneyInput label="₦ per GBP" currency="NGN" value={gbp} onChange={setGbp} zeroLabel="Not set"/><MoneyInput label="₦ per EUR" currency="NGN" value={eur} onChange={setEur} zeroLabel="Not set"/></details>{settings.ratesUpdatedAt&&<p className="fine-print">{settings.rateSource==="frankfurter"?"Frankfurter daily reference rates":"Last saved rates"} · {niceDate(settings.ratesUpdatedAt)}.</p>}</div><FormActions pending={pending} close={close} label="Save settings"/></form>}

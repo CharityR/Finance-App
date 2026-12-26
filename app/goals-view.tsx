@@ -2,7 +2,7 @@
 import {money,progress,type DashboardData,type GoalKey} from "../lib/finance";
 import {allGoals,goalCounts,type InvestView,type MoneyGoal} from "../lib/experience";
 import {Button,Icon,niceDate} from "./ui";
-import {goalPlan,savingsSchedule} from "../lib/goal-plan";
+import {goalPlan,monthlyGoalFunding,savingsSchedule} from "../lib/goal-plan";
 import type {Modal} from "./forms";
 
 function GoalCard({goal,hidden,onEdit,onInvest,deadline}:{goal:MoneyGoal;hidden:boolean;onEdit:()=>void;onInvest:(view:InvestView)=>void;deadline?:string|null}){
@@ -16,8 +16,30 @@ type Props={data:DashboardData;hidden:boolean;open:(modal:Modal)=>void;onInvest:
 export default function GoalsScreen({data,hidden,open,onInvest}:Props){
  const goals=allGoals(data).filter(g=>g.target>0),counts=goalCounts(data);
  const onEdit=()=>open({kind:"goals"});
+ const budget=data.settings.monthlyGoalBudgetMinor??null;
+ const funding=monthlyGoalFunding(goals.map(goal=>({...goal,deadline:data.settings.goalDates?.[goal.key as GoalKey]})),budget);
+ const fmt=(amount:number)=>hidden?"••••••":money(amount,"NGN",true);
  return <section id="goals" className="screen goals-screen" aria-label="Goals">
   <div className="view-toolbar"><div className="goals-simple-heading"><h1>My goals</h1>{goals.length>0&&<small>{counts.active-counts.complete} active · {counts.complete} reached</small>}</div><div className="view-toolbar-actions"><Button icon="plus" onClick={onEdit}>Set a goal</Button></div></div>
+  {(budget!==null||funding.scheduled>0||funding.unscheduled>0)&&
+    <section className="panel goal goal-section" aria-labelledby="monthly-goal-plan">
+      <div className="panel-title">
+        <h2 id="monthly-goal-plan">Monthly goal plan</h2>
+        <button type="button" className="link-button" onClick={()=>open({kind:"goal-budget"})}>
+          {budget===null?"Set monthly budget":"Edit budget"}
+        </button>
+      </div>
+      <div className="goal-plan">
+        {funding.scheduled>0&&<div><span>Needed for dated cash goals</span><strong>{fmt(funding.monthly)}</strong></div>}
+        {budget!==null&&<div><span>Available for goals</span><strong>{fmt(budget)}</strong></div>}
+        {funding.spare!==null&&!hidden&&<div>
+          <span>{funding.spare<0?"Monthly shortfall":funding.spare===0?"Plan uses your full budget":"Left in your monthly budget"}</span>
+          <strong>{fmt(Math.abs(funding.spare))}</strong>
+        </div>}
+        {funding.unscheduled>0&&<small>{funding.unscheduled===1?"One cash goal needs a future date or a current balance. It’s":"Some cash goals need future dates or current balances. They’re"} outside this total.</small>}
+        <small>Includes savings and emergency-fund contributions. No interest assumed.</small>
+      </div>
+    </section>}
   {goals.length?<div className="goal-grid-focused goals-unified-grid">{goals.map(goal=><GoalCard key={goal.key} goal={goal} deadline={data.settings.goalDates?.[goal.key as GoalKey]} hidden={hidden} onEdit={()=>open({kind:"goals",goalKey:goal.key as GoalKey})} onInvest={onInvest}/>)}</div>:<div className="panel goals-intro"><div className="goals-intro-symbol"><Icon name="target"/></div><div><h2>No goals yet</h2><p>Set a savings, net-worth or investment target.</p></div></div>}
  </section>;
 }

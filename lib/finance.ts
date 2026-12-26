@@ -22,7 +22,7 @@ export const GOAL_SETTINGS = {
 } as const;
 export type GoalKey=keyof typeof GOAL_SETTINGS;
 export type GoalDates=Partial<Record<GoalKey,string|null>>;
-export type Settings = {displayCurrency:DisplayCurrency; usdRate:number; gbpRate:number; eurRate:number; savingsGoal:number; emergencyGoal:number; yearlyGoal:number; localInvestmentGoal:number; internationalInvestmentGoal:number; localDividendGoal:number; internationalDividendGoal:number; ratesUpdatedAt:string|null;rateSource?:"frankfurter"|"manual";preferredName?:string;goalDates?:GoalDates};
+export type Settings = {displayCurrency:DisplayCurrency; usdRate:number; gbpRate:number; eurRate:number; savingsGoal:number; emergencyGoal:number; yearlyGoal:number; localInvestmentGoal:number; internationalInvestmentGoal:number; localDividendGoal:number; internationalDividendGoal:number; ratesUpdatedAt:string|null;rateSource?:"frankfurter"|"manual";preferredName?:string;goalDates?:GoalDates;monthlyGoalBudgetMinor?:number|null};
 export type WealthSnapshot = {date:string;capturedAt:string;assetsNaira:number;debtNaira:number;usdRate:number;savingsNaira?:number};
 export type InvestmentTrade={id:string;holdingId:string;instrumentId:string;currency:Currency;side:"buy"|"sell"|"reinvest";date:string;unitsMicros:number;priceMinor:number;feesMinor:number;grossMinor:number;realizedMinor:number|null;createdAt:string;priorUnits:number;priorCostMinor:number;createdHolding:boolean;accountId?:string|null;accountDeltaMinor?:number;rateMinor?:number};
 export type MoneyMovement={id:string;fromId:string;toId:string;fromName:string;toName:string;fromCurrency:Currency;toCurrency:Currency;fromCategory?:Category;toCategory?:Category;fromRateMinor?:number;toRateMinor?:number;fromMinor:number;toMinor:number;date:string;kind:"transfer"|"repayment";createdAt:string};
@@ -64,6 +64,7 @@ export const actionSchema = z.discriminatedUnion("kind", [
   z.object({kind:z.literal("beta.reset"),confirmation:z.literal("RESET")}).strict(),
   z.object({kind:z.literal("holding.delete"),id:uuid,detachLinked:z.boolean().optional()}).strict(),
   z.object({kind:z.literal("transaction.delete"),id:uuid}).strict(),
+  z.object({kind:z.literal("goalBudget.save"),monthlyMinor:amountMinor.nullable()}).strict(),
   z.object({kind:z.literal("goal.update"),key:z.enum(["savings","emergency","yearly","localInvest","localDividend","intlInvest","intlDividend"]),target:amountMinor,deadline:date.nullable()}).strict(),
   z.object({kind:z.literal("goals.save"),savingsGoal:amountMinor,emergencyGoal:amountMinor,yearlyGoal:amountMinor,localInvestmentGoal:amountMinor.optional(),internationalInvestmentGoal:amountMinor.max(MAX_FOREIGN_MINOR).optional(),localDividendGoal:amountMinor.optional(),internationalDividendGoal:amountMinor.max(MAX_FOREIGN_MINOR).optional(),goalDates:z.object({savings:date.nullable().optional(),emergency:date.nullable().optional(),yearly:date.nullable().optional(),localInvest:date.nullable().optional(),localDividend:date.nullable().optional(),intlInvest:date.nullable().optional(),intlDividend:date.nullable().optional()}).strict().optional()}).strict(),
   z.object({kind:z.literal("profile.save"),preferredName:z.string().trim().min(1).max(50)}).strict(),
