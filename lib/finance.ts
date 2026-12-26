@@ -15,7 +15,12 @@ export type ProductType=typeof PRODUCT_TYPES[number];
 export type ProductDetails={type:ProductType;principalMinor:number;annualRateBps:number|null;startDate:string|null;maturityDate:string|null;faceValueMinor:number|null;frequency:DividendFrequency|null};
 export type Holding = {id:string; name:string; category:Category; currency:Currency; amountMinor:number; instrumentId:string|null; dividendYieldBps:number|null; unitsMicros?:number|null;averageCostMinor?:number|null;costBasisMinor?:number|null;lastBalanceCorrectionAt?:string;marketPriceMinor?:number|null;annualDividendPerUnitMinor?:number|null;dividendFrequency?:DividendFrequency|null;dividendSource?:"sample"|"finnhub"|"kobo"|null;dividendAsOf?:string|null;quoteSource?:"sample"|"finnhub"|"kobo"|"manual"|null;quoteAsOf?:string|null;product?:ProductDetails|null;note:string; updatedAt:string};
 export type Transaction = {id:string; name:string; type:"income"|"expense"; category:string; currency:Currency; amountMinor:number; date:string; rateMinor:number; accountId?:string|null; balanceDetached?:boolean; dividendEventKey?:string; importKey?:string; note:string; updatedAt:string};
-export type GoalKey="savings"|"emergency"|"yearly"|"localInvest"|"localDividend"|"intlInvest"|"intlDividend";
+export const GOAL_SETTINGS = {
+  savings: "savingsGoal", emergency: "emergencyGoal", yearly: "yearlyGoal",
+  localInvest: "localInvestmentGoal", localDividend: "localDividendGoal",
+  intlInvest: "internationalInvestmentGoal", intlDividend: "internationalDividendGoal",
+} as const;
+export type GoalKey=keyof typeof GOAL_SETTINGS;
 export type GoalDates=Partial<Record<GoalKey,string|null>>;
 export type Settings = {displayCurrency:DisplayCurrency; usdRate:number; gbpRate:number; eurRate:number; savingsGoal:number; emergencyGoal:number; yearlyGoal:number; localInvestmentGoal:number; internationalInvestmentGoal:number; localDividendGoal:number; internationalDividendGoal:number; ratesUpdatedAt:string|null;rateSource?:"frankfurter"|"manual";preferredName?:string;goalDates?:GoalDates};
 export type WealthSnapshot = {date:string;capturedAt:string;assetsNaira:number;debtNaira:number;usdRate:number;savingsNaira?:number};
@@ -59,12 +64,14 @@ export const actionSchema = z.discriminatedUnion("kind", [
   z.object({kind:z.literal("beta.reset"),confirmation:z.literal("RESET")}).strict(),
   z.object({kind:z.literal("holding.delete"),id:uuid,detachLinked:z.boolean().optional()}).strict(),
   z.object({kind:z.literal("transaction.delete"),id:uuid}).strict(),
+  z.object({kind:z.literal("goal.update"),key:z.enum(["savings","emergency","yearly","localInvest","localDividend","intlInvest","intlDividend"]),target:amountMinor,deadline:date.nullable()}).strict(),
   z.object({kind:z.literal("goals.save"),savingsGoal:amountMinor,emergencyGoal:amountMinor,yearlyGoal:amountMinor,localInvestmentGoal:amountMinor.optional(),internationalInvestmentGoal:amountMinor.max(MAX_FOREIGN_MINOR).optional(),localDividendGoal:amountMinor.optional(),internationalDividendGoal:amountMinor.max(MAX_FOREIGN_MINOR).optional(),goalDates:z.object({savings:date.nullable().optional(),emergency:date.nullable().optional(),yearly:date.nullable().optional(),localInvest:date.nullable().optional(),localDividend:date.nullable().optional(),intlInvest:date.nullable().optional(),intlDividend:date.nullable().optional()}).strict().optional()}).strict(),
   z.object({kind:z.literal("profile.save"),preferredName:z.string().trim().min(1).max(50)}).strict(),
   z.object({kind:z.literal("investmentGoals.save"),localInvestmentGoal:amountMinor,internationalInvestmentGoal:amountMinor.max(MAX_FOREIGN_MINOR),localDividendGoal:amountMinor,internationalDividendGoal:amountMinor.max(MAX_FOREIGN_MINOR)}).strict(),
   z.object({kind:z.literal("settings.save"),displayCurrency:z.enum(["NGN","USD"]),usdRate:rate,gbpRate:rate,eurRate:rate}).strict(),
 ]).superRefine((action,ctx) => {
   if(action.kind==="activity.import")for(const r of action.rows){const valid:readonly string[]=r.type==="income"?INCOME_CATEGORIES:EXPENSE_CATEGORIES;if(!valid.includes(r.category)||r.category==="Debt repayment")ctx.addIssue({code:"custom",message:"Choose a valid income or expense category.",path:["rows"]});}
+  if (action.kind === "goal.update" && (action.key === "intlInvest" || action.key === "intlDividend") && action.target > MAX_FOREIGN_MINOR) ctx.addIssue({code:"custom",message:"Foreign currency amounts must be no more than 1,000,000.",path:["target"]});
   if ((action.kind === "holding.save" || action.kind === "transaction.save") && action.currency !== "NGN" && action.amountMinor > MAX_FOREIGN_MINOR) ctx.addIssue({code:"custom",message:"Foreign currency amounts must be no more than 1,000,000.",path:["amountMinor"]});
   if(action.kind==="holding.save"&&(action.category!=="Investments"||!action.instrumentId)&& (action.instrumentId!=null||action.dividendYieldBps!=null))ctx.addIssue({code:"custom",message:"Choose a specific investment before recording a dividend assumption.",path:["instrumentId"]});
   if(action.kind==="investment.save"&&action.dividendFrequency!==null&&!(action.annualDividendPerUnitMinor&&action.annualDividendPerUnitMinor>0))ctx.addIssue({code:"custom",message:"Set a positive annual dividend assumption before choosing a payment frequency.",path:["dividendFrequency"]});

@@ -1,17 +1,18 @@
 "use client";
+import {savingsSchedule} from "../lib/goal-plan";
 import {useCallback,useEffect,useState,type FormEvent} from "react";
 import {sampleQuote,valueForUnits,type MarketQuote} from "../lib/quotes";
 import {type DividendFrequency} from "../lib/finance";
-import {convertToNaira,money,rateFor,amountInput,parseAmount,parseUnits,MAX_UNIT_PRICE_MINOR,MAX_MINOR,CURRENCIES,INCOME_CATEGORIES,EXPENSE_CATEGORIES,todayInLagos,actionSchema,type ProductType,type ProductDetails,type Category,type Currency,type DashboardAction,type DisplayCurrency,type GoalDates,type GoalKey,type Holding,type Settings,type Transaction} from "../lib/finance";
+import {convertToNaira,money,rateFor,amountInput,parseAmount,parseUnits,MAX_UNIT_PRICE_MINOR,MAX_MINOR,CURRENCIES,INCOME_CATEGORIES,EXPENSE_CATEGORIES,todayInLagos,actionSchema,type ProductType,type ProductDetails,type Category,type Currency,type DashboardAction,type DisplayCurrency,type DashboardData,type GoalKey,type Holding,type Settings,type Transaction} from "../lib/finance";
 import {spendable} from "../lib/account-ledger";
 import {PRODUCT_LABELS,PRODUCT_DESCRIPTIONS,productMetrics,PRODUCT_CATEGORY} from "../lib/products";
 import {ACTIVITY_FIXTURES,HOLDING_FIXTURES,TEST_NOTE} from "../lib/fixtures";
 import {instrumentFor,customInstrumentId,isCatalogId,isCustomId,searchCatalog,type Instrument} from "../lib/investments";
-import {DIVIDEND_LOCAL,DIVIDEND_INTERNATIONAL} from "../lib/experience";
+import {allGoals,DIVIDEND_LOCAL,DIVIDEND_INTERNATIONAL} from "../lib/experience";
 import {Button,niceDate,Icon} from "./ui";
 export type Send=(action:DashboardAction,message:string)=>Promise<boolean>;
 import type {DividendDraft} from "../lib/dividend-entitlement";
-export type Modal={kind:"activity-import"}|{kind:"investment-entry"}|{kind:"activity-entry"}|{kind:"transfer"}|{kind:"trade";instrumentId?:string;side?:"buy"|"sell"|"reinvest"}|{kind:"holding";item?:Holding;investment?:boolean;category?:Category;product?:ProductType}|{kind:"transaction";item?:Transaction;dividend?:boolean;draft?:DividendDraft}|{kind:"goals"}|{kind:"investment-goals"}|{kind:"settings"}|{kind:"about"}|{kind:"quick-add"}|{kind:"account"}|{kind:"holding-group";items:Holding[]}|{kind:"beta-guide"}|{kind:"feedback"}|{kind:"privacy"}|{kind:"beta-reset"}|{kind:"profile"};
+export type Modal={kind:"activity-import"}|{kind:"investment-entry"}|{kind:"activity-entry"}|{kind:"transfer"}|{kind:"trade";instrumentId?:string;side?:"buy"|"sell"|"reinvest"}|{kind:"holding";item?:Holding;investment?:boolean;category?:Category;product?:ProductType}|{kind:"transaction";item?:Transaction;dividend?:boolean;draft?:DividendDraft}|{kind:"goals";goalKey?:GoalKey}|{kind:"investment-goals"}|{kind:"settings"}|{kind:"about"}|{kind:"quick-add"}|{kind:"account"}|{kind:"holding-group";items:Holding[]}|{kind:"beta-guide"}|{kind:"feedback"}|{kind:"privacy"}|{kind:"beta-reset"}|{kind:"profile"};
 type FormProps={settings:Settings;send:Send;close:()=>void;pending:boolean;onError:(s:string)=>void};
 function FormActions({pending,close,remove,label}:{pending:boolean;close:()=>void;remove?:()=>void;label:string}){return <div className="dialog-actions">{remove&&<Button variant="danger" onClick={remove} disabled={pending}>Remove</Button>}<Button variant="secondary" onClick={close} disabled={pending}>Cancel</Button><Button type="submit" disabled={pending}>{pending?"Saving…":label}</Button></div>}
 function FixtureNotice(){return <div className="form-tip"><br/>Use fictional figures only.</div>}
@@ -97,11 +98,55 @@ export function TransactionForm({item,draft,dividend=false,settings,send,close,p
  const handle=(e:FormEvent)=>{e.preventDefault();if(!rate){onError("Exchange rate unavailable. Refresh the page or enter a fallback rate in settings.");return;}const name=dividend?(currency==="NGN"?DIVIDEND_LOCAL:DIVIDEND_INTERNATIONAL):category;void send({kind:"transaction.save",...(item?{id:item.id}:{}),...(draft?{dividendEventKey:draft.key}:{}),name,category:dividend?"Investment income":category,type:dividend?"income":type,currency,amountMinor:amount,rateMinor:rate,date,accountId:accountId==="auto"?null:accountId||null,autoCash:accountId==="auto",note:TEST_NOTE},item?"Activity updated.":"Activity recorded.");};
  return <form onSubmit={handle}><div className="form-body"><FixtureNotice/>{draft&&<div className="form-tip"><strong>{draft.symbol} · Expected net {money(draft.netMinor,"NGN",true)}</strong><p>Gross {money(draft.amountMinor,"NGN",true)} · estimated withholding {money(draft.withholdingMinor,"NGN",true)} (standard 10%). Adjust to the actual amount received. If already recorded, cancel to avoid duplicating income.</p></div>}{!dividend&&<><label className="field">Activity type<select value={type} onChange={e=>{const t=e.target.value as "income"|"expense";setType(t);setCategory(t==="income"?"Salary":"Food")}}><option value="income">Income</option><option value="expense">Expense</option></select></label><label className="field">Category<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label></>}<label className="field">Currency<select disabled={!!draft||!!item?.dividendEventKey} value={currency} onChange={e=>{setCurrency(e.target.value as Currency);setAccountId("auto");}}>{(dividend?["NGN","USD"]:CURRENCIES).map(c=><option key={c}>{c}</option>)}</select></label><div className="field-row"><MoneyInput label={draft?"Amount received (net)":"Amount"} currency={currency} value={amount} onChange={setAmount}/><label className="field">Date<input type="date" value={date} max={todayInLagos()} onChange={e=>setDate(e.target.value)} required/></label></div>{currency!=="NGN"&&<small className="field-hint">{rate?"Converted using ₦"+(rate/100).toLocaleString("en-NG")+" per "+currency+".":"Exchange rate unavailable."} This rate is retained with the activity.</small>}<label className="field">{dividend||type==="income"?"Received into":"Paid from"}<select value={accountId} onChange={e=>setAccountId(e.target.value)}><option value="auto">Available cash (automatic)</option><option value="">Already included in a balance / record only</option>{accounts.map(h=><option key={h.id} value={h.id}>{h.name.replace(/^Example /,"")}</option>)}</select></label><p className="form-tip">{accountId?"Updates your available cash or selected balance. Choose record only if this activity is already included.":"This records activity without changing balances."}</p></div><FormActions pending={pending} close={close} label={item?"Save changes":draft?"Confirm receipt":dividend?"Record dividend":"Record activity"} remove={item?()=>{if(window.confirm("Remove this activity?"))void send({kind:"transaction.delete",id:item.id},"Activity removed.")}:undefined}/></form>;
 }
-export function GoalsForm({settings,send,close,pending}:FormProps){
- const [savings,setSavings]=useState(settings.savingsGoal),[emergency,setEmergency]=useState(settings.emergencyGoal),[yearly,setYearly]=useState(settings.yearlyGoal),[localInvestment,setLocalInvestment]=useState(settings.localInvestmentGoal),[internationalInvestment,setInternationalInvestment]=useState(settings.internationalInvestmentGoal),[localDividend,setLocalDividend]=useState(settings.localDividendGoal),[internationalDividend,setInternationalDividend]=useState(settings.internationalDividendGoal);
- const [dates,setDates]=useState<GoalDates>(settings.goalDates??{});
- const dateFields:{key:GoalKey;label:string;amount:number}[]=[{key:"savings",label:"Savings",amount:savings},{key:"emergency",label:"Emergency fund",amount:emergency},{key:"yearly",label:"Net worth",amount:yearly},{key:"localInvest",label:"Nigerian portfolio",amount:localInvestment},{key:"intlInvest",label:"International portfolio",amount:internationalInvestment},{key:"localDividend",label:"Nigerian dividend income",amount:localDividend},{key:"intlDividend",label:"International dividend income",amount:internationalDividend}];
- return <form onSubmit={e=>{e.preventDefault();void send({kind:"goals.save",savingsGoal:savings,emergencyGoal:emergency,yearlyGoal:yearly,localInvestmentGoal:localInvestment,internationalInvestmentGoal:internationalInvestment,localDividendGoal:localDividend,internationalDividendGoal:internationalDividend,goalDates:Object.fromEntries(dateFields.map(g=>[g.key,g.amount>0?dates[g.key]??null:null]))},"Goals saved.")}}><div className="form-body"><p className="form-description">Leave unused goals blank.</p><MoneyInput label="Savings target" currency="NGN" value={savings} onChange={setSavings} zeroLabel="Not set"/><MoneyInput label="Emergency fund target" currency="NGN" value={emergency} onChange={setEmergency} zeroLabel="Not set"/><MoneyInput label="Net worth target" currency="NGN" value={yearly} onChange={setYearly} zeroLabel="Not set"/><details><summary>Investment and dividend targets</summary><MoneyInput label="Nigeria portfolio value" currency="NGN" value={localInvestment} onChange={setLocalInvestment} zeroLabel="Not set"/><MoneyInput label="International portfolio value" currency="USD" value={internationalInvestment} onChange={setInternationalInvestment} zeroLabel="Not set"/><MoneyInput label="Nigeria gross annual dividends" currency="NGN" value={localDividend} onChange={setLocalDividend} zeroLabel="Not set"/><MoneyInput label="International gross annual dividends" currency="USD" value={internationalDividend} onChange={setInternationalDividend} zeroLabel="Not set"/></details>{dateFields.some(g=>g.amount>0)&&<details open={dateFields.some(g=>!!dates[g.key])}><summary>Target dates (optional)</summary>{dateFields.filter(g=>g.amount>0).map(g=><label key={g.key} className="field">{g.label} deadline<input type="date" value={dates[g.key]??""} onChange={e=>setDates(d=>({...d,[g.key]:e.target.value||null}))}/></label>)}</details>}</div><FormActions pending={pending} close={close} label="Save goals"/></form>;
+export function GoalsForm({settings,data,goalKey,send,close,pending,onError}:FormProps&{data:DashboardData;goalKey?:GoalKey}){
+ const goals=allGoals(data);
+ const [key,setKey]=useState<GoalKey>(goalKey??"savings");
+ const initial=goals.find(goal=>goal.key===key)!;
+ const [target,setTarget]=useState(initial.target);
+ const [deadline,setDeadline]=useState(settings.goalDates?.[key]??"");
+ const [capacity,setCapacity]=useState("");
+ const today=todayInLagos();
+ const currentYear=Number(today.slice(0,4));
+ const planningYear=today.slice(5,7)==="12"?currentYear+1:currentYear;
+ const goal=goals.find(item=>item.key===key)!;
+ const isContribution=key==="savings"||key==="emergency";
+ const plan=isContribution?savingsSchedule(goal.current,target,deadline,today):null;
+ const capacityMinor=capacity.trim()?numberValue(capacity,s=>parseAmount(s,true)):null;
+ const format=(amount:number)=>money(amount,goal.currency,true);
+ function choose(next:GoalKey){
+   const selected=goals.find(item=>item.key===next)!;
+   setKey(next);setTarget(selected.target);setDeadline(settings.goalDates?.[next]??"");setCapacity("");
+ }
+ function save(event:FormEvent){
+   event.preventDefault();
+   if(target<=0){onError("Enter a target greater than zero.");return;}
+   void send({kind:"goal.update",key,target,deadline:deadline||null},"Goal saved.");
+ }
+ return <form onSubmit={save}><div className="form-body">
+   {!goalKey&&<label className="field">What are you working towards?
+     <select value={key} onChange={event=>choose(event.target.value as GoalKey)}>
+       {goals.map(item=><option key={item.key} value={item.key}>{item.title}{item.target>0?" (already set)":""}</option>)}
+     </select>
+   </label>}
+   {goalKey&&<strong>{goal.title}</strong>}
+   <MoneyInput key={key} label="Target amount" currency={goal.currency} value={target} onChange={setTarget}/>
+   <label className="field">Target date (optional)
+     <input type="date" value={deadline} onChange={event=>setDeadline(event.target.value)}/>
+   </label>
+   <button type="button" className="link-button" onClick={()=>setDeadline(planningYear+"-12-31")}>Use 31 December {planningYear}</button>
+   <div className="goal-plan" aria-live="polite">
+     <div><span>Currently tracked</span><strong>{goal.current===null?"Unavailable":format(goal.current)}</strong></div>
+     {goal.current!==null&&target>0&&<div><span>Still needed</span><strong>{format(Math.max(0,target-goal.current))}</strong></div>}
+     {plan&&<><div><span>Monthly amount to add</span><strong>{format(plan.monthly)}</strong></div>
+       <small>Over {plan.months} {plan.months===1?"month":"months"}, with no interest assumed.</small></>}
+     {key==="yearly"&&<small>Net worth also changes with debt and asset values. The gap is a change in net worth, not a deposit amount.</small>}
+   </div>
+   {plan&&<label className="field">How much can you spare monthly? (optional)
+     <input value={capacity} inputMode="decimal" onChange={event=>setCapacity(grouped(event.target.value))}/>
+     <small className="field-hint" aria-live="polite">{capacityMinor===null?"Try an amount you can set aside for this goal after bills and other goals.":capacityMinor<plan.monthly?
+       `${format(plan.monthly-capacityMinor)} short each month. Try a later date or a smaller target.`:"Your monthly amount covers the target at this pace."}</small>
+   </label>}
+ </div><FormActions pending={pending} close={close} label="Save goal" remove={goalKey&&goal.target>0?()=>void send({kind:"goal.update",key,target:0,deadline:null},"Goal removed."):undefined}/></form>;
 }
 export const InvestmentGoalsForm=GoalsForm;
 export function SettingsForm({settings,send,close,pending}:FormProps){const [display,setDisplay]=useState<DisplayCurrency>(settings.displayCurrency),[usd,setUsd]=useState(settings.usdRate),[gbp,setGbp]=useState(settings.gbpRate),[eur,setEur]=useState(settings.eurRate);return <form onSubmit={e=>{e.preventDefault();void send({kind:"settings.save",displayCurrency:display,usdRate:usd,gbpRate:gbp,eurRate:eur},"Settings saved.")}}><div className="form-body"><FixtureNotice/><label className="field">Dashboard display currency<select value={display} onChange={e=>setDisplay(e.target.value as DisplayCurrency)}><option value="NGN">NGN — Naira</option><option value="USD">USD — US dollar</option></select></label><p className="form-description">Reference exchange rates are fetched automatically.</p><div className="fixture-meta"><span>USD<strong>{usd?money(usd,"NGN",true):"Unavailable"}</strong></span><span>GBP<strong>{gbp?money(gbp,"NGN",true):"Unavailable"}</strong></span><span>EUR<strong>{eur?money(eur,"NGN",true):"Unavailable"}</strong></span></div><details open={!usd}><summary>Manual fallback rates</summary><MoneyInput label="₦ per USD" currency="NGN" value={usd} onChange={setUsd} zeroLabel="Not set"/><MoneyInput label="₦ per GBP" currency="NGN" value={gbp} onChange={setGbp} zeroLabel="Not set"/><MoneyInput label="₦ per EUR" currency="NGN" value={eur} onChange={setEur} zeroLabel="Not set"/></details>{settings.ratesUpdatedAt&&<p className="fine-print">{settings.rateSource==="frankfurter"?"Frankfurter daily reference rates":"Last saved rates"} · {niceDate(settings.ratesUpdatedAt)}.</p>}</div><FormActions pending={pending} close={close} label="Save settings"/></form>}

@@ -12,3 +12,13 @@ export function goalPlan(key:GoalKey,current:number|null,target:number,date:stri
  return {date,days,months,remaining,monthly:remaining!==null&&months>0&&!dividend?Math.ceil(remaining/months):null,
    contribution:key==="savings"||key==="emergency",status:remaining===0?"reached":days<0?"past":days===0?"today":"upcoming"} as const;
 }
+
+/** Count monthly deposits from next month through the deadline month. */
+export function savingsSchedule(current:number|null,target:number,date:string|null|undefined,today=todayInLagos()){
+ const plan=goalPlan("savings",current,target,date,today);
+ if(!plan||plan.days<=0||plan.remaining===null||plan.remaining===0)return null;
+ const [year,month]=today.split("-").map(Number);
+ const [endYear,endMonth]=plan.date.split("-").map(Number);
+ const months=Math.max(1,(endYear-year)*12+endMonth-month);
+ return {months,monthly:Math.ceil(plan.remaining/months)};
+}
